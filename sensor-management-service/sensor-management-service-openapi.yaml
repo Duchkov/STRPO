@@ -1,0 +1,418 @@
+openapi: 3.0.0
+info:
+  title: Sensor Management Service API
+  description: Приём, первичная обработка и хранение показаний датчиков
+  version: 1.0.0
+  contact:
+    name: Sensor Management Service Team
+servers:
+  - url: http://localhost:8000
+    description: Локальный сервер
+  - url: http://sensor-management-service:8000
+    description: Docker контейнер
+
+tags:
+  - name: sensors
+    description: Операции с датчиками
+  - name: measurements
+    description: Операции с измерениями
+  - name: system
+    description: Системные операции
+
+paths:
+  /:
+    get:
+      tags: [system]
+      summary: Перенаправление на документацию
+      responses:
+        '302':
+          description: Перенаправление на /docs
+
+  /api/v1/sensors/:
+    get:
+      tags: [sensors]
+      summary: Получение списка всех датчиков
+      parameters:
+        - name: active_only
+          in: query
+          required: false
+          schema:
+            type: boolean
+            default: true
+          description: Только активные датчики
+      responses:
+        '200':
+          description: Успешный ответ
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SensorsListResponse'
+        '500':
+          description: Внутренняя ошибка сервера
+
+  /api/v1/sensors/{sensor_id}:
+    get:
+      tags: [sensors]
+      summary: Получение информации о конкретном датчике
+      parameters:
+        - name: sensor_id
+          in: path
+          required: true
+          schema:
+            type: integer
+          description: ID датчика
+      responses:
+        '200':
+          description: Успешный ответ
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SensorSchema'
+        '404':
+          description: Датчик не найден
+        '500':
+          description: Внутренняя ошибка сервера
+
+  /api/v1/sensors/{sensor_id}/measurements:
+    get:
+      tags: [sensors]
+      summary: Получение измерений конкретного датчика
+      parameters:
+        - name: sensor_id
+          in: path
+          required: true
+          schema:
+            type: integer
+          description: ID датчика
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+            default: 10
+            minimum: 1
+            maximum: 100
+          description: Лимит записей
+      responses:
+        '200':
+          description: Успешный ответ
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MeasurementsListResponse'
+        '404':
+          description: Датчик не найден
+        '500':
+          description: Внутренняя ошибка сервера
+
+  /api/v1/sensors/{sensor_id}/latest:
+    get:
+      tags: [sensors]
+      summary: Получение последних данных датчика
+      parameters:
+        - name: sensor_id
+          in: path
+          required: true
+          schema:
+            type: integer
+          description: ID датчика
+      responses:
+        '200':
+          description: Успешный ответ
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  sensor_id:
+                    type: integer
+                  data:
+                    $ref: '#/components/schemas/MeasurementSchema'
+                  source:
+                    type: string
+        '404':
+          description: Данные не найдены
+        '500':
+          description: Внутренняя ошибка сервера
+
+  /api/v1/measurements/:
+    get:
+      tags: [measurements]
+      summary: Получение списка измерений с фильтрацией
+      parameters:
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+            default: 10
+            minimum: 1
+            maximum: 100
+          description: Лимит записей
+        - name: sensor_id
+          in: query
+          required: false
+          schema:
+            type: integer
+          description: Фильтр по ID датчика
+      responses:
+        '200':
+          description: Успешный ответ
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MeasurementsListResponse'
+        '500':
+          description: Внутренняя ошибка сервера
+
+  /api/v1/measurements/latest:
+    get:
+      tags: [measurements]
+      summary: Получение последних измерений для всех датчиков
+      responses:
+        '200':
+          description: Успешный ответ
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AllSensorsMeasurementsResponse'
+        '404':
+          description: В базе данных нет измерений
+        '500':
+          description: Внутренняя ошибка сервера
+
+  /api/v1/system/health:
+    get:
+      tags: [system]
+      summary: Проверка состояния сервиса
+      responses:
+        '200':
+          description: Успешный ответ
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HealthResponse'
+        '500':
+          description: Внутренняя ошибка сервера
+
+components:
+  schemas:
+    Sensor:
+      type: object
+      required: [id, location, room_type, parameter]
+      properties:
+        id:
+          type: integer
+          description: Уникальный идентификатор датчика
+        location:
+          type: string
+          description: Местоположение датчика
+        room_type:
+          type: string
+          description: Тип помещения
+          enum: [склад, производственный_цех, офис, зона_отдыха, лаборатория, серверная]
+        parameter:
+          type: string
+          description: Измеряемый параметр
+        description:
+          type: string
+          description: Описание датчика
+        is_active:
+          type: boolean
+          default: true
+          description: Активен ли датчик
+
+    Measurement:
+      type: object
+      required: [sensor_id, value, timestamp, parameter_name, unit]
+      properties:
+        id:
+          type: integer
+          description: Уникальный идентификатор измерения
+        sensor_id:
+          type: integer
+          description: ID датчика
+        value:
+          type: number
+          format: float
+          description: Значение измерения
+        timestamp:
+          type: string
+          format: date-time
+          description: Время измерения
+        parameter_name:
+          type: string
+          description: Название параметра
+        unit:
+          type: string
+          description: Единица измерения
+
+    SensorData:
+      type: object
+      required: [location, room_type, parameter_name, value, unit]
+      properties:
+        location:
+          type: string
+          description: Местоположение
+        room_type:
+          type: string
+          description: Тип помещения
+        parameter_name:
+          type: string
+          description: Название параметра
+        value:
+          type: number
+          format: float
+          description: Значение
+        unit:
+          type: string
+          description: Единица измерения
+        sensor_id:
+          type: integer
+          description: ID датчика
+        timestamp:
+          type: string
+          format: date-time
+          description: Время измерения
+
+    SensorSchema:
+      type: object
+      required: [id, location, room_type, parameter]
+      properties:
+        id:
+          type: integer
+          description: Уникальный идентификатор датчика
+        location:
+          type: string
+          description: Местоположение датчика
+        room_type:
+          type: string
+          description: Тип помещения
+        parameter:
+          type: string
+          description: Измеряемый параметр
+        description:
+          type: string
+          description: Описание датчика
+        is_active:
+          type: boolean
+          default: true
+          description: Активен ли датчик
+
+    MeasurementSchema:
+      type: object
+      properties:
+        id:
+          type: integer
+          description: Уникальный идентификатор измерения
+        sensor_id:
+          type: integer
+          description: ID датчика
+        value:
+          type: number
+          format: float
+          description: Значение измерения
+        parameter_name:
+          type: string
+          description: Название параметра
+        unit:
+          type: string
+          description: Единица измерения
+        timestamp:
+          type: string
+          format: date-time
+          description: Время измерения
+        location:
+          type: string
+          description: Местоположение датчика
+        room_type:
+          type: string
+          description: Тип помещения
+
+    SensorsListResponse:
+      type: object
+      required: [sensors, count, active_only]
+      properties:
+        sensors:
+          type: array
+          items:
+            $ref: '#/components/schemas/SensorSchema'
+        count:
+          type: integer
+          description: Количество датчиков
+        active_only:
+          type: boolean
+          description: Применен ли фильтр active_only
+
+    MeasurementsListResponse:
+      type: object
+      required: [measurements, count, limit, total_in_database, filters]
+      properties:
+        measurements:
+          type: array
+          items:
+            $ref: '#/components/schemas/MeasurementSchema'
+        count:
+          type: integer
+          description: Количество измерений в ответе
+        limit:
+          type: integer
+          description: Использованный лимит
+        total_in_database:
+          type: integer
+          description: Общее количество в базе данных
+        filters:
+          type: object
+          properties:
+            sensor_id:
+              type: integer
+              nullable: true
+          description: Примененные фильтры
+
+    AllSensorsMeasurementsResponse:
+      type: object
+      required: [measurements, count, timestamp, source]
+      properties:
+        measurements:
+          type: array
+          items:
+            $ref: '#/components/schemas/MeasurementSchema'
+        count:
+          type: integer
+          description: Количество измерений
+        timestamp:
+          type: string
+          format: date-time
+          description: Время формирования ответа
+        source:
+          type: string
+          default: "database"
+          description: Источник данных
+
+    HealthResponse:
+      type: object
+      required: [status, service, version, database, timestamp]
+      properties:
+        status:
+          type: string
+          enum: [healthy, unhealthy, degraded]
+          description: Статус сервиса
+        service:
+          type: string
+          description: Название сервиса
+        version:
+          type: string
+          description: Версия сервиса
+        database:
+          type: object
+          properties:
+            measurements:
+              type: integer
+              description: Количество измерений
+            active_sensors:
+              type: integer
+              description: Количество активных датчиков
+        timestamp:
+          type: string
+          format: date-time
+          description: Время проверки

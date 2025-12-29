@@ -1,0 +1,272 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{{ title }}</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.10.0/font/bootstrap-icons.css">
+    <style>
+        body { padding: 20px; background-color: #f8f9fa; }
+        .header { 
+            background: linear-gradient(135deg, #6f42c1 0%, #4a1d96 100%); 
+            color: white; 
+            padding: 25px; 
+            border-radius: 10px; 
+            margin-bottom: 25px; 
+        }
+        .sensor-card { 
+            border-radius: 10px; 
+            margin-bottom: 15px; 
+            transition: all 0.3s; 
+            border-left: 4px solid #6f42c1;
+        }
+        .sensor-card:hover { 
+            transform: translateY(-3px); 
+            box-shadow: 0 4px 8px rgba(0,0,0,0.1); 
+        }
+        .sensor-inactive { 
+            opacity: 0.7; 
+            border-left-color: #6c757d; 
+        }
+        .location-group { 
+            background: white; 
+            border-radius: 10px; 
+            padding: 20px; 
+            margin-bottom: 25px; 
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+        }
+        .sensor-icon { 
+            font-size: 2em; 
+            margin-right: 15px; 
+            width: 60px; 
+            height: 60px; 
+            border-radius: 50%; 
+            display: flex; 
+            align-items: center; 
+            justify-content: center; 
+        }
+        .parameter-temp { background-color: #ff6b6b; color: white; }
+        .parameter-humidity { background-color: #4d96ff; color: white; }
+        .parameter-light { background-color: #ffd93d; }
+        .parameter-pressure { background-color: #6bce7f; color: white; }
+        .parameter-voltage { background-color: #a56eff; color: white; }
+        .parameter-default { background-color: #6c757d; color: white; }
+        .nav-card { 
+            background: white; 
+            border-radius: 10px; 
+            padding: 20px; 
+            margin-bottom: 20px; 
+            text-align: center; 
+            text-decoration: none; 
+            color: #333; 
+            display: block; 
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+        }
+        .nav-card:hover { 
+            background: #6f42c1; 
+            color: white; 
+            text-decoration: none; 
+        }
+    </style>
+</head>
+<body>
+    <div class="container-fluid">
+        <!-- Шапка -->
+        <div class="header">
+            <div class="d-flex justify-content-between align-items-center">
+                <div>
+                    <h1><i class="bi bi-cpu"></i> {{ title }}</h1>
+                    <p class="lead mb-0">Список всех датчиков системы мониторинга</p>
+                </div>
+                <div>
+                    <a href="/" class="btn btn-light"><i class="bi bi-house"></i> На главную</a>
+                </div>
+            </div>
+        </div>
+
+        <!-- Навигация -->
+        <div class="row mb-4">
+            <div class="col-md-3">
+                <a href="/sensors?active_only=true" class="nav-card {% if active_only %}bg-primary text-white{% endif %}">
+                    <div class="nav-icon">
+                        <i class="bi bi-toggle-on display-4"></i>
+                    </div>
+                    <h5>Активные датчики</h5>
+                    <p>{{ sensors|selectattr('is_active')|list|length }} активных</p>
+                </a>
+            </div>
+            <div class="col-md-3">
+                <a href="/sensors?active_only=false" class="nav-card {% if not active_only %}bg-secondary text-white{% endif %}">
+                    <div class="nav-icon">
+                        <i class="bi bi-toggle-off display-4"></i>
+                    </div>
+                    <h5>Все датчики</h5>
+                    <p>{{ sensors_count }} всего</p>
+                </a>
+            </div>
+            <div class="col-md-3">
+                <a href="/measurements" class="nav-card">
+                    <div class="nav-icon">
+                        <i class="bi bi-table display-4"></i>
+                    </div>
+                    <h5>Измерения</h5>
+                    <p>Все данные с датчиков</p>
+                </a>
+            </div>
+            <div class="col-md-3">
+                <a href="/rules" class="nav-card">
+                    <div class="nav-icon">
+                        <i class="bi bi-shield-check display-4"></i>
+                    </div>
+                    <h5>Правила</h5>
+                    <p>Правила валидации</p>
+                </a>
+            </div>
+        </div>
+
+        <!-- Датчики, сгруппированные по местоположению -->
+        <h3 class="mb-4">
+            <i class="bi bi-geo-alt"></i> Датчики по местоположениям
+            <span class="badge bg-primary">{{ sensors_by_location|length }}</span>
+        </h3>
+        
+        {% if sensors_by_location %}
+            {% for location, loc_sensors in sensors_by_location.items() %}
+            <div class="location-group">
+                <div class="d-flex justify-content-between align-items-center mb-3">
+                    <h4 class="mb-0">
+                        <i class="bi bi-geo-alt"></i> {{ location }}
+                        <span class="badge bg-secondary">{{ loc_sensors|length }}</span>
+                    </h4>
+                    <div>
+                        <span class="badge bg-info">
+                            {{ loc_sensors|map(attribute='room_type')|unique|list|join(', ') }}
+                        </span>
+                    </div>
+                </div>
+                
+                <div class="row">
+                    {% for sensor in loc_sensors %}
+                    <div class="col-md-6 col-lg-4">
+                        <div class="card sensor-card {% if not sensor.is_active %}sensor-inactive{% endif %}">
+                            <div class="card-body">
+                                <div class="row align-items-center">
+                                    <div class="col-3">
+                                        <div class="sensor-icon 
+                                            {% if 'температура' in sensor.parameter %}parameter-temp
+                                            {% elif 'влажность' in sensor.parameter %}parameter-humidity
+                                            {% elif 'освещенность' in sensor.parameter %}parameter-light
+                                            {% elif 'давление' in sensor.parameter %}parameter-pressure
+                                            {% elif 'напряжение' in sensor.parameter or 'ток' in sensor.parameter %}parameter-voltage
+                                            {% else %}parameter-default{% endif %}">
+                                            {% if 'температура' in sensor.parameter %}
+                                                <i class="bi bi-thermometer-half"></i>
+                                            {% elif 'влажность' in sensor.parameter %}
+                                                <i class="bi bi-droplet-half"></i>
+                                            {% elif 'освещенность' in sensor.parameter %}
+                                                <i class="bi bi-brightness-high"></i>
+                                            {% elif 'напряжение' in sensor.parameter %}
+                                                <i class="bi bi-lightning-charge"></i>
+                                            {% elif 'ток' in sensor.parameter %}
+                                                <i class="bi bi-lightning"></i>
+                                            {% else %}
+                                                <i class="bi bi-cpu"></i>
+                                            {% endif %}
+                                        </div>
+                                    </div>
+                                    <div class="col-9">
+                                        <div class="d-flex justify-content-between align-items-start">
+                                            <div>
+                                                <h5 class="card-title mb-1">{{ sensor.parameter|title }}</h5>
+                                                <p class="card-text mb-1 small text-muted">
+                                                    <i class="bi bi-door-closed"></i> {{ sensor.room_type }}
+                                                    <br>
+                                                    ID: {{ sensor.id }}
+                                                </p>
+                                            </div>
+                                            <div class="text-end">
+                                                {% if sensor.is_active %}
+                                                    <span class="badge bg-success">Активен</span>
+                                                {% else %}
+                                                    <span class="badge bg-secondary">Неактивен</span>
+                                                {% endif %}
+                                            </div>
+                                        </div>
+                                        
+                                        <p class="card-text small mb-2">
+                                            <i class="bi bi-info-circle"></i> 
+                                            {{ sensor.description or 'Нет описания' }}
+                                        </p>
+                                        
+                                        <div class="d-flex justify-content-between mt-2">
+                                            <a href="/sensors/{{ sensor.id }}" class="btn btn-sm btn-outline-primary">
+                                                <i class="bi bi-eye"></i> Подробнее
+                                            </a>
+                                            <a href="/measurements?location={{ sensor.location|urlencode }}" 
+                                               class="btn btn-sm btn-outline-info">
+                                                <i class="bi bi-graph-up"></i> Данные
+                                            </a>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    {% endfor %}
+                </div>
+            </div>
+            {% endfor %}
+        {% else %}
+            <div class="text-center py-5">
+                <i class="bi bi-cpu display-1 text-muted"></i>
+                <h3 class="mt-3">Датчики не найдены</h3>
+                <p class="text-muted">
+                    {% if active_only %}
+                        Нет активных датчиков. Попробуйте <a href="/sensors?active_only=false">показать все</a>.
+                    {% else %}
+                        В системе еще нет датчиков.
+                    {% endif %}
+                </p>
+            </div>
+        {% endif %}
+
+        <!-- Статистика -->
+        <div class="card mt-4">
+            <div class="card-body">
+                <div class="row text-center">
+                    <div class="col-md-3">
+                        <h2>{{ sensors_count }}</h2>
+                        <p class="text-muted mb-0">Всего датчиков</p>
+                    </div>
+                    <div class="col-md-3">
+                        <h2>{{ sensors|selectattr('is_active')|list|length }}</h2>
+                        <p class="text-muted mb-0">Активных</p>
+                    </div>
+                    <div class="col-md-3">
+                        <h2>{{ sensors|map(attribute='parameter')|unique|list|length }}</h2>
+                        <p class="text-muted mb-0">Типов параметров</p>
+                    </div>
+                    <div class="col-md-3">
+                        <h2>{{ sensors_by_location|length }}</h2>
+                        <p class="text-muted mb-0">Местоположений</p>
+                    </div>
+                </div>
+            </div>
+            <div class="card-footer text-muted text-center">
+                <i class="bi bi-clock"></i> Обновлено: {{ timestamp }}
+                <br>
+                <small>Данные получены из Sensor Management Service</small>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/js/bootstrap.bundle.min.js"></script>
+    <script>
+        // Автообновление страницы каждые 30 секунд
+        setTimeout(function() {
+            location.reload();
+        }, 30000);
+    </script>
+</body>
+</html>

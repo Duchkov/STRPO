@@ -1,0 +1,67 @@
+version: '3.8'
+
+services:
+  sensor-management-service:
+    build: ./sensor-management-service
+    ports:
+      - "8000:8000"
+    container_name: sensor-management-service
+    restart: unless-stopped
+    volumes:
+      - sensor_management_data:/app
+    environment:
+      - DB_PATH=/app/sensor_data.db
+      - TZ=Europe/Moscow  
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/api/v1/system/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+    networks:
+      - microservices-network
+
+  data-validation-service:
+    build: ./data-validation-service
+    ports:
+      - "8001:8001"
+    container_name: data-validation-service
+    restart: unless-stopped
+    volumes:
+      - data_validation_data:/app
+    environment:
+      - GENERATOR_URL=http://sensor-management-service:8000/api/v1
+      - DB_PATH=/app/consumer_data.db
+      - TZ=Europe/Moscow  
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8001/api/v1/system/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+    networks:
+      - microservices-network
+
+  user-interface-service:
+      build: ./user-interface-service
+      ports:
+        - "8002:8002"
+      container_name: user-interface-service
+      restart: unless-stopped
+      environment:
+        - VALIDATION_SERVICE_URL=http://data-validation-service:8001/api/v1
+        - SENSOR_SEVICE_URL="http://sensor-management-service:8000/api/v1"
+        - TZ=Europe/Moscow  
+      healthcheck:
+        test: ["CMD", "curl", "-f", "http://localhost:8002/api/v1/system/health"]
+        interval: 30s
+        timeout: 10s
+        retries: 5
+      networks:
+        - microservices-network
+
+volumes:
+  sensor_management_data:
+  data_validation_data:
+
+networks:
+  microservices-network:
+    driver: bridge

@@ -1,0 +1,728 @@
+openapi: 3.0.0
+info:
+  title: Data Validation Service API
+  description: Применение бизнес-правил к данным датчиков
+  version: 1.0.0
+  contact:
+    name: Data Validation Service Team
+servers:
+  - url: http://localhost:8001
+    description: Локальный сервер
+  - url: http://data-validation-service:8001
+    description: Docker контейнер
+
+tags:
+  - name: measurements
+    description: Операции с измерениями
+  - name: locations
+    description: Операции с локациями
+  - name: rules
+    description: Управление правилами валидации
+  - name: violations
+    description: Операции с нарушениями правил
+  - name: system
+    description: Системные операции
+
+paths:
+  /:
+    get:
+      tags: [system]
+      summary: Перенаправление на документацию
+      responses:
+        '302':
+          description: Перенаправление на /docs
+
+  /api/v1/measurements/:
+    get:
+      tags: [measurements]
+      summary: Получение всех измерений с фильтрацией и пагинацией
+      parameters:
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+            default: 10
+            minimum: 1
+            maximum: 100
+          description: Лимит записей
+        - name: offset
+          in: query
+          required: false
+          schema:
+            type: integer
+            default: 0
+            minimum: 0
+          description: Смещение
+        - name: valid_only
+          in: query
+          required: false
+          schema:
+            type: boolean
+          description: Фильтр по валидности
+        - name: location
+          in: query
+          required: false
+          schema:
+            type: string
+          description: Фильтр по локации
+        - name: room_type
+          in: query
+          required: false
+          schema:
+            type: string
+          description: Фильтр по типу помещения
+        - name: parameter_name
+          in: query
+          required: false
+          schema:
+            type: string
+          description: Фильтр по параметру
+      responses:
+        '200':
+          description: Успешный ответ
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MeasurementsListResponse'
+        '500':
+          description: Внутренняя ошибка сервера
+
+  /api/v1/measurements/latest:
+    get:
+      tags: [measurements]
+      summary: Получение последних измерений для каждой уникальной локации
+      responses:
+        '200':
+          description: Успешный ответ
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LatestMeasurementsResponse'
+        '404':
+          description: Данные еще не получены
+        '500':
+          description: Внутренняя ошибка сервера
+
+  /api/v1/locations/:
+    get:
+      tags: [locations]
+      summary: Получение всех уникальных локаций
+      responses:
+        '200':
+          description: Успешный ответ
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LocationsResponse'
+        '500':
+          description: Внутренняя ошибка сервера
+
+  /api/v1/rules/:
+    get:
+      tags: [rules]
+      summary: Получение всех правил валидации
+      parameters:
+        - name: active_only
+          in: query
+          required: false
+          schema:
+            type: boolean
+            default: true
+          description: Только активные правила
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+            default: 20
+            minimum: 1
+            maximum: 100
+          description: Лимит записей
+        - name: offset
+          in: query
+          required: false
+          schema:
+            type: integer
+            default: 0
+            minimum: 0
+          description: Смещение
+      responses:
+        '200':
+          description: Успешный ответ
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RulesListResponse'
+        '500':
+          description: Внутренняя ошибка сервера
+
+    post:
+      tags: [rules]
+      summary: Создание нового правила
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RuleCreateRequest'
+      responses:
+        '200':
+          description: Успешное создание
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RuleSchema'
+        '400':
+          description: Неверные данные запроса
+        '500':
+          description: Внутренняя ошибка сервера
+
+  /api/v1/rules/{rule_id}:
+    get:
+      tags: [rules]
+      summary: Получение конкретного правила
+      parameters:
+        - name: rule_id
+          in: path
+          required: true
+          schema:
+            type: integer
+          description: ID правила
+      responses:
+        '200':
+          description: Успешный ответ
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RuleSchema'
+        '404':
+          description: Правило не найдено
+        '500':
+          description: Внутренняя ошибка сервера
+
+    put:
+      tags: [rules]
+      summary: Обновление правила
+      parameters:
+        - name: rule_id
+          in: path
+          required: true
+          schema:
+            type: integer
+          description: ID правила
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RuleUpdateRequest'
+      responses:
+        '200':
+          description: Успешное обновление
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RuleSchema'
+        '400':
+          description: Неверные данные запроса
+        '404':
+          description: Правило не найдено
+        '500':
+          description: Внутренняя ошибка сервера
+
+    delete:
+      tags: [rules]
+      summary: Удаление (деактивация) правила
+      parameters:
+        - name: rule_id
+          in: path
+          required: true
+          schema:
+            type: integer
+          description: ID правила
+      responses:
+        '200':
+          description: Успешное удаление
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message:
+                    type: string
+                  rule_id:
+                    type: integer
+        '404':
+          description: Правило не найдено
+        '500':
+          description: Внутренняя ошибка сервера
+
+  /api/v1/violations/:
+    get:
+      tags: [violations]
+      summary: Получение нарушений правил
+      parameters:
+        - name: resolved
+          in: query
+          required: false
+          schema:
+            type: boolean
+          description: Фильтр по статусу
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+            default: 20
+            minimum: 1
+            maximum: 100
+          description: Лимит записей
+        - name: offset
+          in: query
+          required: false
+          schema:
+            type: integer
+            default: 0
+            minimum: 0
+          description: Смещение
+      responses:
+        '200':
+          description: Успешный ответ
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViolationsListResponse'
+        '500':
+          description: Внутренняя ошибка сервера
+
+  /api/v1/violations/{violation_id}/resolve:
+    post:
+      tags: [violations]
+      summary: Пометить нарушение как исправленное
+      parameters:
+        - name: violation_id
+          in: path
+          required: true
+          schema:
+            type: integer
+          description: ID нарушения
+      responses:
+        '200':
+          description: Успешное выполнение
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message:
+                    type: string
+                  violation_id:
+                    type: integer
+        '404':
+          description: Нарушение не найдено
+        '500':
+          description: Внутренняя ошибка сервера
+
+  /api/v1/system/health:
+    get:
+      tags: [system]
+      summary: Проверка состояния сервиса
+      responses:
+        '200':
+          description: Успешный ответ
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HealthResponse'
+        '500':
+          description: Внутренняя ошибка сервера
+
+components:
+  schemas:
+    MeasurementSchema:
+      type: object
+      required: [id, location, room_type, parameter_name, value, unit, received_at]
+      properties:
+        id:
+          type: integer
+          description: Уникальный идентификатор измерения
+        location:
+          type: string
+          description: Местоположение датчика
+        room_type:
+          type: string
+          description: Тип помещения
+        parameter_name:
+          type: string
+          description: Название параметра
+        value:
+          type: number
+          format: float
+          description: Значение измерения
+        unit:
+          type: string
+          description: Единица измерения
+        original_timestamp:
+          type: string
+          description: Оригинальное время измерения
+        received_at:
+          type: string
+          format: date-time
+          description: Время получения
+        source:
+          type: string
+          description: Источник данных
+        validation_passed:
+          type: boolean
+          description: Результат валидации
+        validation_message:
+          type: string
+          description: Сообщение валидации
+        rule_id:
+          type: integer
+          nullable: true
+          description: ID примененного правила
+        rule_name:
+          type: string
+          nullable: true
+          description: Название примененного правила
+
+    MeasurementsListResponse:
+      type: object
+      required: [measurements, count, total, limit, offset, filters]
+      properties:
+        measurements:
+          type: array
+          items:
+            $ref: '#/components/schemas/MeasurementSchema'
+        count:
+          type: integer
+          description: Количество измерений в ответе
+        total:
+          type: integer
+          description: Общее количество
+        limit:
+          type: integer
+          description: Использованный лимит
+        offset:
+          type: integer
+          description: Использованное смещение
+        filters:
+          type: object
+          properties:
+            valid_only:
+              type: boolean
+              nullable: true
+            location:
+              type: string
+              nullable: true
+            room_type:
+              type: string
+              nullable: true
+            parameter_name:
+              type: string
+              nullable: true
+          description: Примененные фильтры
+
+    LatestMeasurementsResponse:
+      type: object
+      required: [measurements, count]
+      properties:
+        measurements:
+          type: array
+          items:
+            $ref: '#/components/schemas/MeasurementSchema'
+        count:
+          type: integer
+          description: Количество измерений
+
+    LocationsResponse:
+      type: object
+      required: [locations, count]
+      properties:
+        locations:
+          type: array
+          items:
+            type: string
+          description: Список уникальных локаций
+        count:
+          type: integer
+          description: Количество локаций
+
+    RuleSchema:
+      type: object
+      required: [id, name, description, parameter_type, room_type, min_value, max_value, is_active, severity, created_at]
+      properties:
+        id:
+          type: integer
+          description: Уникальный идентификатор правила
+        name:
+          type: string
+          description: Название правила
+        description:
+          type: string
+          description: Описание правила
+        parameter_type:
+          type: string
+          description: Тип параметра
+        room_type:
+          type: string
+          description: Тип помещения
+        min_value:
+          type: number
+          format: float
+          description: Минимальное допустимое значение
+        max_value:
+          type: number
+          format: float
+          description: Максимальное допустимое значение
+        is_active:
+          type: boolean
+          description: Активно ли правило
+        severity:
+          type: string
+          enum: [warning, error, critical]
+          description: Уровень серьезности
+        created_at:
+          type: string
+          format: date-time
+          description: Время создания
+
+    RulesListResponse:
+      type: object
+      required: [rules, count, total, limit, offset, active_only]
+      properties:
+        rules:
+          type: array
+          items:
+            $ref: '#/components/schemas/RuleSchema'
+        count:
+          type: integer
+          description: Количество правил в ответе
+        total:
+          type: integer
+          description: Общее количество правил
+        limit:
+          type: integer
+          description: Использованный лимит
+        offset:
+          type: integer
+          description: Использованное смещение
+        active_only:
+          type: boolean
+          description: Применен ли фильтр active_only
+
+    RuleCreateRequest:
+      type: object
+      required: [name, description, parameter_type, room_type, min_value, max_value]
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 100
+          description: Название правила
+        description:
+          type: string
+          minLength: 1
+          maxLength: 500
+          description: Описание правила
+        parameter_type:
+          type: string
+          minLength: 1
+          description: Тип параметра
+        room_type:
+          type: string
+          minLength: 1
+          description: Тип помещения
+        min_value:
+          type: number
+          format: float
+          description: Минимальное допустимое значение
+        max_value:
+          type: number
+          format: float
+          description: Максимальное допустимое значение
+        is_active:
+          type: boolean
+          default: true
+          description: Активно ли правило
+        severity:
+          type: string
+          enum: [warning, error, critical]
+          default: warning
+          description: Уровень серьезности
+
+    RuleUpdateRequest:
+      type: object
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 100
+          description: Название правила
+        description:
+          type: string
+          minLength: 1
+          maxLength: 500
+          description: Описание правила
+        parameter_type:
+          type: string
+          minLength: 1
+          description: Тип параметра
+        room_type:
+          type: string
+          minLength: 1
+          description: Тип помещения
+        min_value:
+          type: number
+          format: float
+          description: Минимальное допустимое значение
+        max_value:
+          type: number
+          format: float
+          description: Максимальное допустимое значение
+        is_active:
+          type: boolean
+          description: Активно ли правило
+        severity:
+          type: string
+          enum: [warning, error, critical]
+          description: Уровень серьезности
+
+    ViolationSchema:
+      type: object
+      required: [id, measurement_id, rule_id, location, room_type, parameter_type, actual_value, min_value, max_value, severity, unit, violation_time, resolved]
+      properties:
+        id:
+          type: integer
+          description: Уникальный идентификатор нарушения
+        measurement_id:
+          type: integer
+          description: ID измерения
+        rule_id:
+          type: integer
+          description: ID правила
+        location:
+          type: string
+          description: Местоположение
+        room_type:
+          type: string
+          description: Тип помещения
+        parameter_type:
+          type: string
+          description: Тип параметра
+        actual_value:
+          type: number
+          format: float
+          description: Фактическое значение
+        min_value:
+          type: number
+          format: float
+          description: Минимальное допустимое значение
+        max_value:
+          type: number
+          format: float
+          description: Максимальное допустимое значение
+        severity:
+          type: string
+          enum: [warning, error, critical]
+          description: Уровень серьезности
+        unit:
+          type: string
+          description: Единица измерения
+        violation_time:
+          type: string
+          format: date-time
+          description: Время нарушения
+        resolved:
+          type: boolean
+          description: Исправлено ли нарушение
+        resolved_at:
+          type: string
+          format: date-time
+          nullable: true
+          description: Время исправления
+
+    ViolationsListResponse:
+      type: object
+      required: [violations, count, limit, offset]
+      properties:
+        violations:
+          type: array
+          items:
+            $ref: '#/components/schemas/ViolationSchema'
+        count:
+          type: integer
+          description: Количество нарушений в ответе
+        limit:
+          type: integer
+          description: Использованный лимит
+        offset:
+          type: integer
+          description: Использованное смещение
+        resolved_filter:
+          type: boolean
+          nullable: true
+          description: Примененный фильтр по статусу
+
+    HealthResponse:
+      type: object
+      required: [status, service, version, generator_available, database_available, stats, unique_locations_monitored]
+      properties:
+        status:
+          type: string
+          enum: [healthy, unhealthy, degraded]
+          description: Статус сервиса
+        service:
+          type: string
+          description: Название сервиса
+        version:
+          type: string
+          description: Версия сервиса
+        generator_available:
+          type: boolean
+          description: Доступен ли генератор данных
+        database_available:
+          type: boolean
+          description: Доступна ли база данных
+        stats:
+          type: object
+          properties:
+            total_measurements:
+              type: integer
+              description: Общее количество измерений
+            validation_stats:
+              type: object
+              properties:
+                valid:
+                  type: integer
+                  description: Количество валидных измерений
+                invalid:
+                  type: integer
+                  description: Количество невалидных измерений
+                valid_percent:
+                  type: number
+                  format: float
+                  description: Процент валидных измерений
+            unique_locations:
+              type: integer
+              description: Количество уникальных локаций
+            unique_room_types:
+              type: integer
+              description: Количество уникальных типов помещений
+            last_hour:
+              type: integer
+              description: Количество измерений за последний час
+            active_rules:
+              type: integer
+              description: Количество активных правил
+            active_violations:
+              type: integer
+              description: Количество активных нарушений
+            database_size:
+              type: integer
+              description: Размер базы данных в байтах
+        unique_locations_monitored:
+          type: integer
+          description: Количество отслеживаемых локаций

@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{{ title }}</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/css/bootstrap.min.css" rel="stylesheet">
+</head>
+<body>
+    <div class="container mt-5">
+        <div class="row justify-content-center">
+            <div class="col-md-6">
+                <div class="card border-danger">
+                    <div class="card-header bg-danger text-white">
+                        <h4><i class="bi bi-exclamation-triangle"></i> Ошибка</h4>
+                    </div>
+                    <div class="card-body">
+                        <h5 class="card-title">Не удалось загрузить данные</h5>
+                        <p class="card-text">{{ error }}</p>
+                        <p>Возможные причины:</p>
+                        <ul>
+                            <li>Сервис валидации недоступен</li>
+                            <li>Проблемы с сетью между контейнерами</li>
+                            <li>Нет данных в системе</li>
+                        </ul>
+                        <div class="d-grid gap-2">
+                            <a href="/" class="btn btn-primary">Попробовать снова</a>
+                            <a href="/health" class="btn btn-outline-secondary">Проверить состояние системы</a>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</body>
+</html>

@@ -1,0 +1,223 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{{ title }}</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.10.0/font/bootstrap-icons.css">
+    <style>
+        body { padding: 20px; background-color: #f8f9fa; }
+        .header { background: linear-gradient(135deg, #0066cc 0%, #003366 100%); color: white; padding: 25px; border-radius: 10px; margin-bottom: 25px; }
+        .rule-card { border-radius: 8px; margin-bottom: 15px; transition: all 0.3s; border-left: 4px solid #007bff; }
+        .rule-card:hover { transform: translateY(-2px); box-shadow: 0 4px 8px rgba(0,0,0,0.1); }
+        .rule-inactive { opacity: 0.7; border-left-color: #6c757d; }
+        .severity-critical { border-left-color: #dc3545; }
+        .severity-error { border-left-color: #fd7e14; }
+        .severity-warning { border-left-color: #ffc107; }
+        .filter-badge { cursor: pointer; }
+        .nav-card { background: white; border-radius: 10px; padding: 20px; margin-bottom: 20px; text-align: center; text-decoration: none; color: #333; display: block; }
+        .nav-card:hover { background: #0066cc; color: white; text-decoration: none; }
+        .range-display { font-size: 0.9em; color: #6c757d; }
+        .active-toggle { cursor: pointer; }
+    </style>
+</head>
+<body>
+    <div class="container-fluid">
+        <!-- Шапка -->
+        <div class="header">
+            <div class="d-flex justify-content-between align-items-center">
+                <div>
+                    <h1><i class="bi bi-shield-check"></i> {{ title }}</h1>
+                    <p class="lead mb-0">Управление правилами валидации данных</p>
+                </div>
+                <div>
+                    <a href="/" class="btn btn-light"><i class="bi bi-house"></i> На главную</a>
+                </div>
+            </div>
+        </div>
+
+        <!-- Сообщения об успехе/ошибке -->
+        {% if request.query_params.get('success') %}
+        <div class="alert alert-success alert-dismissible fade show" role="alert">
+            <i class="bi bi-check-circle"></i> {{ request.query_params.get('success') }}
+            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+        </div>
+        {% endif %}
+
+        <!-- Быстрая навигация -->
+        <div class="row mb-4">
+            <div class="col-md-4">
+                <a href="/rules/create" class="nav-card">
+                    <div class="nav-icon">
+                        <i class="bi bi-plus-circle display-4"></i>
+                    </div>
+                    <h5>Создать правило</h5>
+                    <p>Добавить новое правило валидации</p>
+                </a>
+            </div>
+            <div class="col-md-4">
+                <a href="/rules?active_only=true" class="nav-card {% if active_only %}bg-primary text-white{% endif %}">
+                    <div class="nav-icon">
+                        <i class="bi bi-toggle-on display-4"></i>
+                    </div>
+                    <h5>Активные</h5>
+                    <p>{{ rules_count }} активных правил</p>
+                </a>
+            </div>
+            <div class="col-md-4">
+                <a href="/rules?active_only=false" class="nav-card {% if not active_only %}bg-secondary text-white{% endif %}">
+                    <div class="nav-icon">
+                        <i class="bi bi-toggle-off display-4"></i>
+                    </div>
+                    <h5>Все правила</h5>
+                    <p>Показать все правила</p>
+                </a>
+            </div>
+        </div>
+
+        <!-- Правила, сгруппированные по типу параметра -->
+        {% if rules_by_param %}
+            {% for param_type, param_rules in rules_by_param.items() %}
+            <div class="card mb-4">
+                <div class="card-header bg-light">
+                    <h4 class="mb-0">
+                        {% if param_type == 'температура' %}
+                            <i class="bi bi-thermometer-half text-danger"></i>
+                        {% elif param_type == 'влажность' %}
+                            <i class="bi bi-droplet-half text-primary"></i>
+                        {% elif param_type == 'освещенность' %}
+                            <i class="bi bi-brightness-high text-warning"></i>
+                        {% elif param_type == 'напряжение' %}
+                            <i class="bi bi-lightning-charge text-success"></i>
+                        {% else %}
+                            <i class="bi bi-gear text-info"></i>
+                        {% endif %}
+                        {{ param_type|title }}
+                        <span class="badge bg-secondary">{{ param_rules|length }}</span>
+                    </h4>
+                </div>
+                <div class="card-body">
+                    <div class="row">
+                        {% for rule in param_rules %}
+                        <div class="col-md-6 col-lg-4 mb-3">
+                            <div class="card rule-card 
+                                {% if not rule.is_active %}rule-inactive{% endif %}
+                                severity-{{ rule.severity }}">
+                                <div class="card-body">
+                                    <div class="d-flex justify-content-between align-items-start mb-2">
+                                        <h5 class="card-title mb-0">{{ rule.name }}</h5>
+                                        <span class="badge 
+                                            {% if rule.severity == 'critical' %}bg-danger
+                                            {% elif rule.severity == 'error' %}bg-warning
+                                            {% else %}bg-info{% endif %}">
+                                            {{ rule.severity }}
+                                        </span>
+                                    </div>
+                                    
+                                    <p class="card-text small text-muted mb-2">
+                                        <i class="bi bi-info-circle"></i> {{ rule.description }}
+                                    </p>
+                                    
+                                    <div class="mb-2">
+                                        <span class="badge bg-secondary">
+                                            <i class="bi bi-door-closed"></i> {{ rule.room_type }}
+                                        </span>
+                                        {% if rule.is_active %}
+                                            <span class="badge bg-success">Активно</span>
+                                        {% else %}
+                                            <span class="badge bg-secondary">Неактивно</span>
+                                        {% endif %}
+                                    </div>
+                                    
+                                    <div class="range-display mb-3">
+                                        <strong>Допустимый диапазон:</strong><br>
+                                        <div class="progress" style="height: 8px;">
+                                            <div class="progress-bar" role="progressbar" 
+                                                 style="width: 100%" 
+                                                 aria-valuemin="{{ rule.min_value }}" 
+                                                 aria-valuemax="{{ rule.max_value }}">
+                                            </div>
+                                        </div>
+                                        <div class="d-flex justify-content-between small mt-1">
+                                            <span>{{ rule.min_value }}</span>
+                                            <span>{{ rule.max_value }}</span>
+                                        </div>
+                                    </div>
+                                    
+                                    <div class="d-flex justify-content-between">
+                                        <small class="text-muted">
+                                            <i class="bi bi-calendar"></i> {{ rule.created_at[:10] }}
+                                        </small>
+                                        <div>
+                                            <a href="/rules/{{ rule.id }}" class="btn btn-sm btn-outline-primary">
+                                                <i class="bi bi-eye"></i> Просмотр
+                                            </a>
+                                            <a href="/rules/{{ rule.id }}/edit" class="btn btn-sm btn-outline-warning">
+                                                <i class="bi bi-pencil"></i> Изменить
+                                            </a>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        {% endfor %}
+                    </div>
+                </div>
+            </div>
+            {% endfor %}
+        {% else %}
+            <div class="text-center py-5">
+                <i class="bi bi-shield-slash display-1 text-muted"></i>
+                <h3 class="mt-3">Правил не найдено</h3>
+                <p class="text-muted">{% if active_only %}Нет активных правил. Попробуйте <a href="/rules?active_only=false">показать все</a>.{% else %}В системе еще нет правил.{% endif %}</p>
+                <a href="/rules/create" class="btn btn-primary btn-lg">
+                    <i class="bi bi-plus-circle"></i> Создать первое правило
+                </a>
+            </div>
+        {% endif %}
+
+        <!-- Статистика -->
+        <div class="card mt-4">
+            <div class="card-body">
+                <div class="row">
+                    <div class="col-md-3 text-center">
+                        <h2>{{ rules_count }}</h2>
+                        <p class="text-muted mb-0">Всего правил</p>
+                    </div>
+                    <div class="col-md-3 text-center">
+                        <h2>{{ rules|selectattr('is_active')|list|length }}</h2>
+                        <p class="text-muted mb-0">Активных</p>
+                    </div>
+                    <div class="col-md-3 text-center">
+                        <h2>{{ rules|selectattr('severity', 'equalto', 'critical')|list|length }}</h2>
+                        <p class="text-muted mb-0">Критических</p>
+                    </div>
+                    <div class="col-md-3 text-center">
+                        <h2>{{ rules_by_param|length }}</h2>
+                        <p class="text-muted mb-0">Типов параметров</p>
+                    </div>
+                </div>
+            </div>
+            <div class="card-footer text-muted text-center">
+                <i class="bi bi-clock"></i> Обновлено: {{ timestamp }}
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/js/bootstrap.bundle.min.js"></script>
+    <script>
+        // Подтверждение удаления
+        document.addEventListener('DOMContentLoaded', function() {
+            const deleteForms = document.querySelectorAll('form[action*="/delete"]');
+            deleteForms.forEach(form => {
+                form.addEventListener('submit', function(e) {
+                    if (!confirm('Вы уверены, что хотите деактивировать это правило?')) {
+                        e.preventDefault();
+                    }
+                });
+            });
+        });
+    </script>
+</body>
+</html>

@@ -1,0 +1,332 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{{ title }}</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.10.0/font/bootstrap-icons.css">
+    <style>
+        :root {
+            --valid-color: #28a745;
+            --invalid-color: #dc3545;
+            --warning-color: #ffc107;
+            --info-color: #17a2b8;
+        }
+        body {
+            padding: 20px;
+            background-color: #f8f9fa;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+        .header {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 30px;
+            border-radius: 10px;
+            margin-bottom: 30px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+        }
+        .measurement-card {
+            margin-bottom: 15px;
+            border-radius: 10px;
+            transition: transform 0.2s;
+            border: none;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+        }
+        .measurement-card:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 4px 8px rgba(0,0,0,0.15);
+        }
+        .valid {
+            border-left: 5px solid var(--valid-color);
+        }
+        .invalid {
+            border-left: 5px solid var(--invalid-color);
+        }
+        .warning {
+            border-left: 5px solid var(--warning-color);
+        }
+        .info {
+            border-left: 5px solid var(--info-color);
+        }
+        .stat-card {
+            background: white;
+            border-radius: 10px;
+            padding: 20px;
+            margin-bottom: 20px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+        }
+        .location-group {
+            background: white;
+            border-radius: 10px;
+            padding: 20px;
+            margin-bottom: 25px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+        }
+        .location-header {
+            border-bottom: 2px solid #e9ecef;
+            padding-bottom: 10px;
+            margin-bottom: 15px;
+        }
+        .badge-status {
+            padding: 5px 10px;
+            border-radius: 20px;
+            font-size: 0.8em;
+        }
+        .last-update {
+            font-size: 0.9em;
+            color: #6c757d;
+            text-align: right;
+        }
+        .parameter-icon {
+            font-size: 1.5em;
+            margin-right: 10px;
+            width: 40px;
+            text-align: center;
+        }
+        .value-display {
+            font-size: 1.2em;
+            font-weight: bold;
+        }
+        .unit {
+            font-size: 0.9em;
+            color: #6c757d;
+        }
+        .nav-card {
+            background: white;
+            border-radius: 10px;
+            padding: 20px;
+            height: 100%;
+            text-align: center;
+            transition: all 0.3s;
+            color: #333;
+            text-decoration: none;
+            display: block;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+        }
+        .nav-card:hover {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            text-decoration: none;
+            transform: translateY(-5px);
+        }
+        .nav-icon {
+            font-size: 2.5em;
+            margin-bottom: 15px;
+        }
+    </style>
+</head>
+<body>
+    <div class="container-fluid">
+        <div class="header">
+            <div class="row align-items-center">
+                <div class="col-md-8">
+                    <h1><i class="bi bi-speedometer2"></i> {{ title }}</h1>
+                    <p class="lead">Мониторинг показаний датчиков в реальном времени</p>
+                </div>
+                <div class="col-md-4 text-end">
+                    <div class="last-update">
+                        <i class="bi bi-clock"></i> Обновлено: {{ timestamp }}
+                        <br>
+                        <span class="badge bg-primary">Датчиков: {{ measurements_count }}</span>
+                        <span class="badge bg-success">Локаций: {{ unique_locations_monitored }}</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Статистика -->
+        <div class="row mb-4">
+            <div class="col-md-3">
+                <div class="stat-card">
+                    <h5><i class="bi bi-database text-primary"></i> Всего данных</h5>
+                    <h2>{{ stats.total_measurements or 0 }}</h2>
+                    <small>записей в базе</small>
+                </div>
+            </div>
+            <div class="col-md-3">
+                <div class="stat-card">
+                    <h5><i class="bi bi-check-circle text-success"></i> Валидных</h5>
+                    <h2>{{ stats.validation_stats.valid if stats.validation_stats else 0 }}</h2>
+                    <small>{{ stats.validation_stats.valid_percent if stats.validation_stats else 0 }}%</small>
+                </div>
+            </div>
+            <div class="col-md-3">
+                <div class="stat-card">
+                    <h5><i class="bi bi-exclamation-triangle text-warning"></i> Нарушений</h5>
+                    <h2>{{ stats.active_violations if stats.active_violations else 0 }}</h2>
+                    <small>активных</small>
+                </div>
+            </div>
+            <div class="col-md-3">
+                <div class="stat-card">
+                    <h5><i class="bi bi-shield-check text-info"></i> Правил</h5>
+                    <h2>{{ stats.active_rules if stats.active_rules else 0 }}</h2>
+                    <small>активных правил</small>
+                </div>
+            </div>
+        </div>
+
+        <!-- Навигация -->
+        <div class="row mb-4">
+            <div class="col-md">
+                <a href="/dashboard" class="nav-card">
+                    <div class="nav-icon">
+                        <i class="bi bi-graph-up"></i>
+                    </div>
+                    <h5>Расширенная панель</h5>
+                    <p>Детальная статистика и графики</p>
+                </a>
+            </div>
+            <div class="col-md">
+                <a href="/measurements" class="nav-card">
+                    <div class="nav-icon">
+                        <i class="bi bi-table"></i>
+                    </div>
+                    <h5>Все измерения</h5>
+                    <p>Полный список с фильтрами</p>
+                </a>
+            </div>
+            <div class="col-md">
+                <a href="/health" class="nav-card">
+                    <div class="nav-icon">
+                        <i class="bi bi-heart-pulse"></i>
+                    </div>
+                    <h5>Состояние системы</h5>
+                    <p>Мониторинг сервисов</p>
+                </a>
+            </div>
+            <div class="col-md">
+                <a href="/rules" class="nav-card">
+                    <div class="nav-icon">
+                        <i class="bi bi-shield-check"></i>
+                    </div>
+                    <h5>Правила</h5>
+                    <p>Управление правилами валидации</p>
+                </a>
+            </div>
+            <div class="col-md">
+                <a href="/sensors" class="nav-card">
+                    <div class="nav-icon">
+                        <i class="bi bi-cpu"></i>
+                    </div>
+                    <h5>Датчики</h5>
+                    <p>Список всех датчиков системы</p>
+                </a>
+            </div>
+        </div>
+
+        <!-- Последние измерения по локациям -->
+        <h3 class="mb-3"><i class="bi bi-geo-alt"></i> Последние измерения по локациям</h3>
+        
+        {% if grouped_measurements %}
+            {% for location, loc_measurements in grouped_measurements.items() %}
+            <div class="location-group">
+                <div class="location-header">
+                    <h4><i class="bi bi-geo-alt"></i> {{ location }}</h4>
+                </div>
+                <div class="row">
+                    {% for m in loc_measurements %}
+                    <div class="col-md-6 col-lg-4">
+                        <div class="card measurement-card 
+                            {% if m.validation_passed == true %}valid
+                            {% elif m.validation_passed == false %}invalid
+                            {% else %}info{% endif %}">
+                            <div class="card-body">
+                                <div class="row align-items-center">
+                                    <div class="col-2">
+                                        <div class="parameter-icon">
+                                            {% if 'температура' in m.parameter_name.lower() %}
+                                                <i class="bi bi-thermometer-half text-danger"></i>
+                                            {% elif 'влажность' in m.parameter_name.lower() %}
+                                                <i class="bi bi-droplet-half text-primary"></i>
+                                            {% elif 'освещенность' in m.parameter_name.lower() %}
+                                                <i class="bi bi-brightness-high text-warning"></i>
+                                            {% elif 'напряжение' in m.parameter_name.lower() %}
+                                                <i class="bi bi-lightning-charge text-success"></i>
+                                            {% else %}
+                                                <i class="bi bi-speedometer text-info"></i>
+                                            {% endif %}
+                                        </div>
+                                    </div>
+                                    <div class="col-7">
+                                        <h6 class="card-title mb-1">{{ m.parameter_name }}</h6>
+                                        <p class="card-text mb-1">
+                                            <small class="text-muted">
+                                                <i class="bi bi-door-closed"></i> {{ m.room_type }}
+                                                <br>
+                                                <i class="bi bi-clock"></i> {{ m.received_at[:16]|replace('T', ' ') }}
+                                            </small>
+                                        </p>
+                                    </div>
+                                    <div class="col-3 text-end">
+                                        <div class="value-display">
+                                            {{ m.value }}
+                                            <span class="unit">{{ m.unit }}</span>
+                                        </div>
+                                        {% if m.validation_passed == true %}
+                                            <span class="badge bg-success badge-status">✓ OK</span>
+                                        {% elif m.validation_passed == false %}
+                                            <span class="badge bg-danger badge-status">✗ BAD</span>
+                                        {% else %}
+                                            <span class="badge bg-secondary badge-status">?</span>
+                                        {% endif %}
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    {% endfor %}
+                </div>
+            </div>
+            {% endfor %}
+        {% else %}
+            <div class="alert alert-warning">
+                <i class="bi bi-exclamation-triangle"></i> Нет данных для отображения. Возможно, сервис валидации не запущен.
+            </div>
+        {% endif %}
+
+        <!-- Футер -->
+        <footer class="mt-4 pt-3 border-top text-center text-muted">
+            <p>
+                <small>
+                    Система мониторинга датчиков • 
+                    <a href="http://localhost:8000" class="text-decoration-none">Sensor Management</a> • 
+                    <a href="http://localhost:8001" class="text-decoration-none">Data Validation</a> • 
+                    <a href="http://localhost:8002" class="text-decoration-none">User Interface</a>
+                    <br>
+                    Данные обновляются каждые 10 секунд • Последнее обновление: {{ timestamp }}
+                </small>
+            </p>
+        </footer>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/js/bootstrap.bundle.min.js"></script>
+    <script>
+        // Автообновление страницы каждые 10 секунд
+        setTimeout(function() {
+            location.reload();
+        }, 10000);
+        
+        // Подсветка свежих данных
+        document.addEventListener('DOMContentLoaded', function() {
+            const cards = document.querySelectorAll('.measurement-card');
+            cards.forEach(card => {
+                const timestamp = card.querySelector('.bi-clock')?.parentElement?.textContent;
+                if (timestamp && timestamp.includes(':')) {
+                    const timeStr = timestamp.split(':')[0] + ':' + timestamp.split(':')[1];
+                    const now = new Date();
+                    const minutes = now.getMinutes();
+                    const cardMinutes = parseInt(timeStr.split(':')[1]);
+                    
+                    // Если данные свежее 2 минут - подсветить
+                    if (Math.abs(minutes - cardMinutes) <= 2 || 
+                        (minutes < 2 && cardMinutes > 58)) {
+                        card.style.boxShadow = '0 0 0 2px rgba(40, 167, 69, 0.3)';
+                    }
+                }
+            });
+        });
+    </script>
+</body>
+</html>

@@ -1,0 +1,215 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{{ title }}</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.10.0/font/bootstrap-icons.css">
+    <style>
+        body { padding: 20px; background-color: #f8f9fa; }
+        .header { 
+            background: linear-gradient(135deg, #17a2b8 0%, #0d6c7a 100%); 
+            color: white; 
+            padding: 25px; 
+            border-radius: 10px; 
+            margin-bottom: 25px; 
+        }
+        .status-card { 
+            border-radius: 10px; 
+            margin-bottom: 20px; 
+        }
+        .status-healthy { border-left: 5px solid #28a745; }
+        .status-unhealthy { border-left: 5px solid #dc3545; }
+        .status-checking { border-left: 5px solid #ffc107; }
+        .service-icon { 
+            font-size: 2em; 
+            margin-right: 15px; 
+        }
+        .system-status {
+            font-size: 1.5em;
+            padding: 15px;
+            border-radius: 10px;
+            margin-bottom: 20px;
+        }
+        .stat-card {
+            background: white;
+            border-radius: 10px;
+            padding: 15px;
+            margin-bottom: 15px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <!-- Шапка -->
+        <div class="header">
+            <div class="d-flex justify-content-between align-items-center">
+                <div>
+                    <h1><i class="bi bi-heart-pulse"></i> {{ title }}</h1>
+                    <p class="lead mb-0">Мониторинг состояния микросервисной системы</p>
+                </div>
+                <div>
+                    <a href="/" class="btn btn-light"><i class="bi bi-house"></i> На главную</a>
+                </div>
+            </div>
+        </div>
+
+        <!-- Общий статус системы -->
+        <div class="system-status bg-{{ status_color }} text-white text-center">
+            <i class="bi {{ status_icon }}"></i>
+            <strong>Система: {{ system_status|upper }}</strong>
+            <span class="ms-3">
+                {{ healthy_count }} из {{ total_count }} сервисов работают
+            </span>
+        </div>
+
+        <!-- Статусы сервисов -->
+        <h3 class="mb-3"><i class="bi bi-list-check"></i> Состояние сервисов</h3>
+        
+        <div class="row">
+            {% for service_id, service in services_status.items() %}
+            <div class="col-md-4 mb-3">
+                <div class="card status-card status-{{ service.status }}">
+                    <div class="card-body">
+                        <div class="d-flex align-items-center mb-3">
+                            <div class="service-icon 
+                                {% if service.status == 'healthy' %}text-success
+                                {% elif service.status == 'unhealthy' %}text-danger
+                                {% else %}text-warning{% endif %}">
+                                {% if service.status == 'healthy' %}
+                                    <i class="bi bi-check-circle"></i>
+                                {% elif service.status == 'unhealthy' %}
+                                    <i class="bi bi-x-circle"></i>
+                                {% else %}
+                                    <i class="bi bi-question-circle"></i>
+                                {% endif %}
+                            </div>
+                            <div>
+                                <h5 class="card-title mb-0">{{ service.name }}</h5>
+                                <p class="card-text mb-0">
+                                    <small class="text-muted">
+                                        Порт: {{ service.port }}
+                                    </small>
+                                </p>
+                            </div>
+                        </div>
+                        
+                        <div class="d-flex justify-content-between align-items-center">
+                            <span class="badge 
+                                {% if service.status == 'healthy' %}bg-success
+                                {% elif service.status == 'unhealthy' %}bg-danger
+                                {% else %}bg-warning{% endif %}">
+                                {{ service.status|upper }}
+                            </span>
+                            <a href="{{ service.url }}" target="_blank" class="btn btn-sm btn-outline-primary">
+                                <i class="bi bi-box-arrow-up-right"></i> Открыть
+                            </a>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+
+        <!-- Статистика системы (если доступна) -->
+        {% if stats %}
+        <h3 class="mb-3 mt-4"><i class="bi bi-bar-chart"></i> Статистика системы</h3>
+        
+        <div class="row">
+            <div class="col-md-3">
+                <div class="stat-card">
+                    <h6><i class="bi bi-database text-primary"></i> Измерения</h6>
+                    <h3>{{ stats.total_measurements or 0 }}</h3>
+                    <small class="text-muted">всего записей</small>
+                </div>
+            </div>
+            <div class="col-md-3">
+                <div class="stat-card">
+                    <h6><i class="bi bi-check-circle text-success"></i> Валидные</h6>
+                    <h3>
+                        {% if stats.validation_stats %}
+                            {{ stats.validation_stats.valid or 0 }}
+                        {% else %}
+                            0
+                        {% endif %}
+                    </h3>
+                    <small class="text-muted">проверок</small>
+                </div>
+            </div>
+            <div class="col-md-3">
+                <div class="stat-card">
+                    <h6><i class="bi bi-exclamation-triangle text-danger"></i> Нарушения</h6>
+                    <h3>{{ stats.active_violations or 0 }}</h3>
+                    <small class="text-muted">активных</small>
+                </div>
+            </div>
+            <div class="col-md-3">
+                <div class="stat-card">
+                    <h6><i class="bi bi-shield-check text-info"></i> Правила</h6>
+                    <h3>{{ stats.active_rules or 0 }}</h3>
+                    <small class="text-muted">активных</small>
+                </div>
+            </div>
+        </div>
+        {% else %}
+        <div class="alert alert-info mt-4">
+            <i class="bi bi-info-circle"></i> 
+            Статистика системы временно недоступна. Data Validation Service не отвечает или не предоставляет статистику.
+        </div>
+        {% endif %}
+
+        <!-- Информация о системе -->
+        <div class="card mt-4">
+            <div class="card-header">
+                <h5 class="mb-0"><i class="bi bi-info-circle"></i> Информация о системе</h5>
+            </div>
+            <div class="card-body">
+                <div class="row">
+                    <div class="col-md-6">
+                        <h6>Архитектура:</h6>
+                        <ul>
+                            <li><strong>Sensor Management Service</strong> - Генерация данных датчиков</li>
+                            <li><strong>Data Validation Service</strong> - Валидация и хранение данных</li>
+                            <li><strong>User Interface Service</strong> - Веб-интерфейс (текущий сервис)</li>
+                        </ul>
+                    </div>
+                    <div class="col-md-6">
+                        <h6>Порты доступа:</h6>
+                        <ul>
+                            <li>8000 - Sensor Management API</li>
+                            <li>8001 - Data Validation API</li>
+                            <li>8002 - User Interface (этот сайт)</li>
+                        </ul>
+                    </div>
+                </div>
+            </div>
+            <div class="card-footer text-muted text-center">
+                <i class="bi bi-clock"></i> Проверка выполнена: {{ timestamp }}
+                <br>
+                <small>Страница автоматически обновляется каждые 30 секунд</small>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/js/bootstrap.bundle.min.js"></script>
+    <script>
+        // Автообновление страницы каждые 30 секунд
+        setTimeout(function() {
+            location.reload();
+        }, 30000);
+        
+        // Подсветка сервисов
+        document.addEventListener('DOMContentLoaded', function() {
+            const statusCards = document.querySelectorAll('.status-card');
+            statusCards.forEach(card => {
+                card.addEventListener('click', function() {
+                    const serviceName = this.querySelector('.card-title').textContent;
+                    console.log('Проверка сервиса:', serviceName);
+                });
+            });
+        });
+    </script>
+</body>
+</html>

@@ -1,0 +1,530 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{{ title }}</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.10.0/font/bootstrap-icons.css">
+    <style>
+        body { padding: 20px; background-color: #f8f9fa; }
+        .form-header { 
+            background: linear-gradient(135deg, #28a745 0%, #1e7e34 100%); 
+            color: white; 
+            padding: 25px; 
+            border-radius: 10px; 
+            margin-bottom: 25px; 
+        }
+        .form-card { 
+            border-radius: 10px; 
+            margin-bottom: 20px; 
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+        }
+        .preview-card { 
+            border-left: 4px solid #28a745;
+            background-color: #f8fff9;
+        }
+        .required::after {
+            content: " *";
+            color: #dc3545;
+        }
+        .help-text {
+            font-size: 0.85em;
+            color: #6c757d;
+        }
+        .severity-critical { background-color: #dc3545; color: white; }
+        .severity-error { background-color: #fd7e14; color: white; }
+        .severity-warning { background-color: #ffc107; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <!-- Шапка -->
+        <div class="form-header">
+            <div class="d-flex justify-content-between align-items-center">
+                <div>
+                    <h1><i class="bi bi-plus-circle"></i> {{ title }}</h1>
+                    <p class="lead mb-0">Создайте новое правило валидации для системы мониторинга</p>
+                </div>
+                <div>
+                    <a href="/rules" class="btn btn-light">
+                        <i class="bi bi-arrow-left"></i> К списку правил
+                    </a>
+                </div>
+            </div>
+        </div>
+
+        <!-- Сообщения об ошибке -->
+        {% if error %}
+        <div class="alert alert-danger alert-dismissible fade show" role="alert">
+            <i class="bi bi-exclamation-triangle"></i> Ошибка: {{ error }}
+            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+        </div>
+        {% endif %}
+
+        <div class="row">
+            <!-- Форма -->
+            <div class="col-md-8">
+                <div class="card form-card">
+                    <div class="card-body">
+                        <form method="post" action="/rules/create">
+                            <!-- Название правила -->
+                            <div class="mb-4">
+                                <label for="name" class="form-label required">Название правила</label>
+                                <input type="text" class="form-control form-control-lg" id="name" 
+                                       name="name" placeholder="Например: Температура в офисе" 
+                                       value="{{ form_data.name if form_data else '' }}" 
+                                       required>
+                                <div class="help-text mt-1">
+                                    Краткое описательное название, которое поможет идентифицировать правило
+                                </div>
+                            </div>
+                            
+                            <!-- Описание -->
+                            <div class="mb-4">
+                                <label for="description" class="form-label required">Описание</label>
+                                <textarea class="form-control" id="description" name="description" 
+                                          rows="3" placeholder="Опишите назначение правила и условия его применения"
+                                          required>{{ form_data.description if form_data else '' }}</textarea>
+                                <div class="help-text mt-1">
+                                    Подробное описание поможет другим пользователям понять назначение правила
+                                </div>
+                            </div>
+                            
+                            <!-- Тип параметра и помещение -->
+                            <div class="row mb-4">
+                                <div class="col-md-6">
+                                    <label for="parameter_type" class="form-label required">Тип параметра</label>
+                                    <select class="form-select" id="parameter_type" name="parameter_type" required>
+                                        <option value="" disabled selected>Выберите тип параметра...</option>
+                                        {% for param in parameter_types %}
+                                        <option value="{{ param }}" 
+                                                {% if form_data and form_data.parameter_type == param %}selected{% endif %}>
+                                            {{ param|title }}
+                                        </option>
+                                        {% endfor %}
+                                    </select>
+                                    <div class="help-text mt-1">
+                                        Тип измеряемого параметра (температура, влажность и т.д.)
+                                    </div>
+                                </div>
+                                <div class="col-md-6">
+                                    <label for="room_type" class="form-label required">Тип помещения</label>
+                                    <select class="form-select" id="room_type" name="room_type" required>
+                                        <option value="" disabled selected>Выберите тип помещения...</option>
+                                        {% for room in room_types %}
+                                        <option value="{{ room }}" 
+                                                {% if form_data and form_data.room_type == room %}selected{% endif %}>
+                                            {{ room|replace('_', ' ')|title }}
+                                        </option>
+                                        {% endfor %}
+                                    </select>
+                                    <div class="help-text mt-1">
+                                        Тип помещения, к которому применяется правило
+                                    </div>
+                                </div>
+                            </div>
+                            
+                            <!-- Допустимый диапазон -->
+                            <div class="mb-4">
+                                <label class="form-label required">Допустимый диапазон значений</label>
+                                <div class="row g-3">
+                                    <div class="col-md-6">
+                                        <div class="input-group">
+                                            <span class="input-group-text">От</span>
+                                            <input type="number" step="0.01" class="form-control" id="min_value" 
+                                                   name="min_value" placeholder="0.00" 
+                                                   value="{{ form_data.min_value if form_data else '' }}" 
+                                                   required>
+                                        </div>
+                                        <div class="help-text mt-1">Минимальное допустимое значение</div>
+                                    </div>
+                                    <div class="col-md-6">
+                                        <div class="input-group">
+                                            <span class="input-group-text">До</span>
+                                            <input type="number" step="0.01" class="form-control" id="max_value" 
+                                                   name="max_value" placeholder="100.00" 
+                                                   value="{{ form_data.max_value if form_data else '' }}" 
+                                                   required>
+                                        </div>
+                                        <div class="help-text mt-1">Максимальное допустимое значение</div>
+                                    </div>
+                                </div>
+                                <div class="mt-2">
+                                    <div class="progress" style="height: 8px;">
+                                        <div class="progress-bar" id="range-progress" role="progressbar" 
+                                             style="width: 100%" aria-valuemin="0" aria-valuemax="100"></div>
+                                    </div>
+                                    <div class="d-flex justify-content-between mt-1">
+                                        <small id="min-display">0</small>
+                                        <small id="max-display">100</small>
+                                    </div>
+                                </div>
+                            </div>
+                            
+                            <!-- Уровень серьезности -->
+                            <div class="mb-4">
+                                <label for="severity" class="form-label required">Уровень серьезности нарушения</label>
+                                <div class="row g-3">
+                                    {% for value, label in severities %}
+                                    <div class="col-md-4">
+                                        <div class="form-check">
+                                            <input class="form-check-input" type="radio" name="severity" 
+                                                   id="severity-{{ value }}" value="{{ value }}" 
+                                                   {% if (form_data and form_data.severity == value) or (not form_data and value == 'warning') %}checked{% endif %}
+                                                   required>
+                                            <label class="form-check-label w-100" for="severity-{{ value }}">
+                                                <div class="card text-center severity-{{ value }} p-2">
+                                                    {% if value == 'critical' %}
+                                                        <i class="bi bi-exclamation-octagon fs-4"></i>
+                                                    {% elif value == 'error' %}
+                                                        <i class="bi bi-exclamation-triangle fs-4"></i>
+                                                    {% else %}
+                                                        <i class="bi bi-exclamation-circle fs-4"></i>
+                                                    {% endif %}
+                                                    <div class="mt-1">{{ label }}</div>
+                                                </div>
+                                            </label>
+                                        </div>
+                                    </div>
+                                    {% endfor %}
+                                </div>
+                                <div class="help-text mt-2">
+                                    Определяет серьезность нарушения этого правила в системе
+                                </div>
+                            </div>
+                            
+                            <!-- Статус -->
+                            <div class="mb-4">
+                                <div class="form-check form-switch">
+                                    <input class="form-check-input" type="checkbox" id="is_active" 
+                                           name="is_active" value="true" checked>
+                                    <label class="form-check-label" for="is_active">
+                                        <strong>Активировать правило сразу после создания</strong>
+                                    </label>
+                                </div>
+                                <div class="help-text mt-1">
+                                    Если отключено, правило будет создано в неактивном состоянии
+                                </div>
+                            </div>
+                            
+                            <!-- Кнопки -->
+                            <div class="d-grid gap-2 d-md-flex justify-content-md-end mt-4 pt-3 border-top">
+                                <a href="/rules" class="btn btn-outline-secondary me-md-2">
+                                    <i class="bi bi-x-circle"></i> Отмена
+                                </a>
+                                <button type="submit" class="btn btn-success btn-lg">
+                                    <i class="bi bi-check-circle"></i> Создать правило
+                                </button>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- Предпросмотр и информация -->
+            <div class="col-md-4">
+                <!-- Предпросмотр -->
+                <div class="card form-card preview-card">
+                    <div class="card-header bg-success text-white">
+                        <h5 class="mb-0"><i class="bi bi-eye"></i> Предпросмотр правила</h5>
+                    </div>
+                    <div class="card-body">
+                        <div class="card mb-3 border-success">
+                            <div class="card-body">
+                                <h5 id="preview-name" class="text-success">Новое правило</h5>
+                                <p class="small text-muted" id="preview-desc">Описание правила появится здесь</p>
+                                
+                                <div class="mb-3">
+                                    <span class="badge bg-info" id="preview-param">
+                                        <i class="bi bi-gear"></i> Параметр
+                                    </span>
+                                    <span class="badge bg-secondary" id="preview-room">
+                                        <i class="bi bi-door-closed"></i> Помещение
+                                    </span>
+                                    <span class="badge bg-warning" id="preview-severity">
+                                        <i class="bi bi-exclamation-circle"></i> Предупреждение
+                                    </span>
+                                </div>
+                                
+                                <div class="mb-3">
+                                    <strong class="small">Допустимый диапазон:</strong>
+                                    <div class="mt-1">
+                                        <div class="progress" style="height: 6px;">
+                                            <div class="progress-bar bg-success" role="progressbar" 
+                                                 style="width: 100%"></div>
+                                        </div>
+                                        <div class="d-flex justify-content-between mt-1">
+                                            <small id="preview-min">0</small>
+                                            <small id="preview-max">100</small>
+                                        </div>
+                                    </div>
+                                </div>
+                                
+                                <div class="small">
+                                    <span class="badge bg-success" id="preview-status">
+                                        <i class="bi bi-toggle-on"></i> Активно
+                                    </span>
+                                    <span class="text-muted ms-2" id="preview-id">ID: будет присвоен</span>
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <div class="alert alert-info small">
+                            <i class="bi bi-info-circle"></i>
+                            <strong>Как работает правило:</strong>
+                            <ul class="mb-0 mt-1 ps-3">
+                                <li>Автоматически применяется ко всем измерениям указанного типа</li>
+                                <li>При нарушении создается запись о нарушении</li>
+                                <li>Можно редактировать или деактивировать в любое время</li>
+                            </ul>
+                        </div>
+                    </div>
+                </div>
+                
+                <!-- Примеры правил -->
+                <div class="card form-card mt-3">
+                    <div class="card-header">
+                        <h6 class="mb-0"><i class="bi bi-lightbulb"></i> Примеры правил</h6>
+                    </div>
+                    <div class="card-body small">
+                        <p><strong>Температура в офисе:</strong></p>
+                        <ul class="mb-2">
+                            <li>Параметр: температура</li>
+                            <li>Помещение: офис</li>
+                            <li>Диапазон: 20°C - 25°C</li>
+                            <li>Серьезность: предупреждение</li>
+                        </ul>
+                        
+                        <p><strong>Влажность на складе:</strong></p>
+                        <ul class="mb-0">
+                            <li>Параметр: влажность</li>
+                            <li>Помещение: склад</li>
+                            <li>Диапазон: 30% - 50%</li>
+                            <li>Серьезность: ошибка</li>
+                        </ul>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/js/bootstrap.bundle.min.js"></script>
+    <script>
+        document.addEventListener('DOMContentLoaded', function() {
+            const form = document.querySelector('form');
+            const previewElements = {
+                name: document.getElementById('preview-name'),
+                desc: document.getElementById('preview-desc'),
+                param: document.getElementById('preview-param'),
+                room: document.getElementById('preview-room'),
+                severity: document.getElementById('preview-severity'),
+                min: document.getElementById('preview-min'),
+                max: document.getElementById('preview-max'),
+                status: document.getElementById('preview-status'),
+                id: document.getElementById('preview-id')
+            };
+            
+            const minInput = document.getElementById('min_value');
+            const maxInput = document.getElementById('max_value');
+            const minDisplay = document.getElementById('min-display');
+            const maxDisplay = document.getElementById('max-display');
+            const rangeProgress = document.getElementById('range-progress');
+            
+            // Иконки для параметров
+            const paramIcons = {
+                'температура': 'bi-thermometer-half',
+                'влажность': 'bi-droplet-half', 
+                'давление': 'bi-speedometer',
+                'скорость_ветра': 'bi-wind',
+                'освещенность': 'bi-brightness-high',
+                'уровень_co2': 'bi-cloud',
+                'уровень_шума': 'bi-volume-up',
+                'напряжение': 'bi-lightning-charge',
+                'ток': 'bi-lightning'
+            };
+            
+            // Цвета для серьезности
+            const severityColors = {
+                'critical': 'danger',
+                'error': 'warning',
+                'warning': 'info'
+            };
+            
+            // Тексты для серьезности
+            const severityTexts = {
+                'critical': 'Критическое',
+                'error': 'Ошибка', 
+                'warning': 'Предупреждение'
+            };
+            
+            // Иконки для серьезности
+            const severityIcons = {
+                'critical': 'bi-exclamation-octagon',
+                'error': 'bi-exclamation-triangle',
+                'warning': 'bi-exclamation-circle'
+            };
+            
+            // Функция обновления предпросмотра
+            function updatePreview() {
+                // Название
+                if (form.name.value) {
+                    previewElements.name.textContent = form.name.value;
+                } else {
+                    previewElements.name.textContent = 'Новое правило';
+                }
+                
+                // Описание
+                if (form.description.value) {
+                    previewElements.desc.textContent = form.description.value;
+                } else {
+                    previewElements.desc.textContent = 'Описание правила появится здесь';
+                }
+                
+                // Тип параметра
+                const paramSelect = document.getElementById('parameter_type');
+                if (paramSelect && paramSelect.value) {
+                    const paramText = paramSelect.options[paramSelect.selectedIndex].text;
+                    const paramValue = paramSelect.value.toLowerCase();
+                    const iconClass = paramIcons[paramValue] || 'bi-gear';
+                    
+                    previewElements.param.innerHTML = 
+                        `<i class="bi ${iconClass}"></i> ${paramText}`;
+                } else {
+                    previewElements.param.innerHTML = 
+                        '<i class="bi bi-gear"></i> Параметр';
+                }
+                
+                // Тип помещения
+                const roomSelect = document.getElementById('room_type');
+                if (roomSelect && roomSelect.value) {
+                    const roomText = roomSelect.options[roomSelect.selectedIndex].text;
+                    previewElements.room.innerHTML = 
+                        `<i class="bi bi-door-closed"></i> ${roomText}`;
+                } else {
+                    previewElements.room.innerHTML = 
+                        '<i class="bi bi-door-closed"></i> Помещение';
+                }
+                
+                // Уровень серьезности
+                const severityRadio = document.querySelector('input[name="severity"]:checked');
+                if (severityRadio) {
+                    const severity = severityRadio.value;
+                    const color = severityColors[severity] || 'warning';
+                    const text = severityTexts[severity] || 'Предупреждение';
+                    const icon = severityIcons[severity] || 'bi-exclamation-circle';
+                    
+                    previewElements.severity.className = `badge bg-${color}`;
+                    previewElements.severity.innerHTML = 
+                        `<i class="bi ${icon}"></i> ${text}`;
+                }
+                
+                // Диапазон значений
+                if (minInput.value && maxInput.value) {
+                    const min = parseFloat(minInput.value);
+                    const max = parseFloat(maxInput.value);
+                    
+                    previewElements.min.textContent = minInput.value;
+                    previewElements.max.textContent = maxInput.value;
+                    minDisplay.textContent = minInput.value;
+                    maxDisplay.textContent = maxInput.value;
+                    
+                    // Валидация диапазона
+                    if (min >= max) {
+                        rangeProgress.classList.remove('bg-success');
+                        rangeProgress.classList.add('bg-danger');
+                        previewElements.min.style.color = '#dc3545';
+                        previewElements.max.style.color = '#dc3545';
+                    } else {
+                        rangeProgress.classList.remove('bg-danger');
+                        rangeProgress.classList.add('bg-success');
+                        previewElements.min.style.color = '';
+                        previewElements.max.style.color = '';
+                    }
+                }
+                
+                // Статус
+                if (form.is_active.checked) {
+                    previewElements.status.innerHTML = 
+                        '<i class="bi bi-toggle-on"></i> Активно';
+                    previewElements.status.className = 'badge bg-success';
+                } else {
+                    previewElements.status.innerHTML = 
+                        '<i class="bi bi-toggle-off"></i> Неактивно';
+                    previewElements.status.className = 'badge bg-secondary';
+                }
+            }
+            
+            // Обновляем при изменениях
+            ['name', 'description', 'min_value', 'max_value'].forEach(field => {
+                form[field].addEventListener('input', updatePreview);
+            });
+            
+            ['parameter_type', 'room_type'].forEach(field => {
+                form[field].addEventListener('change', updatePreview);
+            });
+            
+            // Для радио-кнопок серьезности
+            document.querySelectorAll('input[name="severity"]').forEach(radio => {
+                radio.addEventListener('change', updatePreview);
+            });
+            
+            // Для переключателя статуса
+            form.is_active.addEventListener('change', updatePreview);
+            
+            // Валидация формы
+            form.addEventListener('submit', function(e) {
+                // Проверка диапазона
+                const min = parseFloat(minInput.value);
+                const max = parseFloat(maxInput.value);
+                
+                if (isNaN(min) || isNaN(max)) {
+                    alert('Пожалуйста, укажите корректные числовые значения для диапазона');
+                    e.preventDefault();
+                    return;
+                }
+                
+                if (min >= max) {
+                    alert('Минимальное значение должно быть меньше максимального!');
+                    e.preventDefault();
+                    return;
+                }
+                
+                // Проверка выбора параметра и помещения
+                const paramSelect = document.getElementById('parameter_type');
+                const roomSelect = document.getElementById('room_type');
+                
+                if (!paramSelect.value) {
+                    alert('Пожалуйста, выберите тип параметра');
+                    e.preventDefault();
+                    return;
+                }
+                
+                if (!roomSelect.value) {
+                    alert('Пожалуйста, выберите тип помещения');
+                    e.preventDefault();
+                    return;
+                }
+                
+                // Все проверки пройдены
+                e.target.querySelector('button[type="submit"]').innerHTML = 
+                    '<i class="bi bi-hourglass-split"></i> Создание...';
+                e.target.querySelector('button[type="submit"]').disabled = true;
+            });
+            
+            // Инициализация
+            updatePreview();
+            
+            // Автозаполнение для тестирования
+            if (!form.name.value && !form.description.value) {
+                // Можно раскомментировать для удобства тестирования:
+                // form.name.value = 'Температура в офисе';
+                // form.description.value = 'Нормальная температура для офисных помещений';
+                // form.min_value.value = '20';
+                // form.max_value.value = '25';
+                // updatePreview();
+            }
+        });
+    </script>
+</body>
+</html>

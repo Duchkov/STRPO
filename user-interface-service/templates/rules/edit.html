@@ -1,0 +1,235 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{{ title }}</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.10.0/font/bootstrap-icons.css">
+    <style>
+        body { padding: 20px; background-color: #f8f9fa; }
+        .form-header { background: linear-gradient(135deg, #0066cc 0%, #003366 100%); color: white; padding: 25px; border-radius: 10px; margin-bottom: 25px; }
+        .form-card { border-radius: 10px; margin-bottom: 20px; }
+        .preview-card { border-left: 4px solid #007bff; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <!-- Шапка -->
+        <div class="form-header">
+            <div class="d-flex justify-content-between align-items-center">
+                <div>
+                    <h1><i class="bi bi-pencil-square"></i> {{ title }}</h1>
+                    <p class="lead mb-0">Заполните форму для редактирования правила валидации</p>
+                </div>
+                <div>
+                    <a href="/rules" class="btn btn-light"><i class="bi bi-arrow-left"></i> К списку</a>
+                </div>
+            </div>
+        </div>
+
+        <!-- Сообщения об ошибке -->
+        {% if error %}
+        <div class="alert alert-danger alert-dismissible fade show" role="alert">
+            <i class="bi bi-exclamation-triangle"></i> Ошибка: {{ error }}
+            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+        </div>
+        {% endif %}
+
+        <div class="row">
+            <!-- Форма -->
+            <div class="col-md-8">
+                <div class="card form-card">
+                    <div class="card-body">
+                        <form method="post" action="">
+                            <div class="mb-3">
+                                <label for="name" class="form-label">Название правила *</label>
+                                <input type="text" class="form-control" id="name" name="name" 
+                                       value="{{ rule.name }}" required>
+                                <div class="form-text">Краткое описательное название</div>
+                            </div>
+                            
+                            <div class="mb-3">
+                                <label for="description" class="form-label">Описание *</label>
+                                <textarea class="form-control" id="description" name="description" 
+                                          rows="3" required>{{ rule.description }}</textarea>
+                                <div class="form-text">Подробное описание правила</div>
+                            </div>
+                            
+                            <div class="row mb-3">
+                                <div class="col-md-6">
+                                    <label for="parameter_type" class="form-label">Тип параметра *</label>
+                                    <select class="form-select" id="parameter_type" name="parameter_type" required>
+                                        {% for param in parameter_types %}
+                                        <option value="{{ param }}" 
+                                                {% if rule.parameter_type == param %}selected{% endif %}>
+                                            {{ param|title }}
+                                        </option>
+                                        {% endfor %}
+                                    </select>
+                                </div>
+                                <div class="col-md-6">
+                                    <label for="room_type" class="form-label">Тип помещения *</label>
+                                    <select class="form-select" id="room_type" name="room_type" required>
+                                        {% for room in room_types %}
+                                        <option value="{{ room }}" 
+                                                {% if rule.room_type == room %}selected{% endif %}>
+                                            {{ room|title }}
+                                        </option>
+                                        {% endfor %}
+                                    </select>
+                                </div>
+                            </div>
+                            
+                            <div class="row mb-3">
+                                <div class="col-md-6">
+                                    <label for="min_value" class="form-label">Минимальное значение *</label>
+                                    <input type="number" step="0.01" class="form-control" id="min_value" 
+                                           name="min_value" value="{{ rule.min_value }}" required>
+                                </div>
+                                <div class="col-md-6">
+                                    <label for="max_value" class="form-label">Максимальное значение *</label>
+                                    <input type="number" step="0.01" class="form-control" id="max_value" 
+                                           name="max_value" value="{{ rule.max_value }}" required>
+                                </div>
+                            </div>
+                            
+                            <div class="row mb-3">
+                                <div class="col-md-6">
+                                    <label for="severity" class="form-label">Уровень серьезности *</label>
+                                    <select class="form-select" id="severity" name="severity" required>
+                                        {% for value, label in severities %}
+                                        <option value="{{ value }}" 
+                                                {% if rule.severity == value %}selected{% endif %}>
+                                            {{ label }}
+                                        </option>
+                                        {% endfor %}
+                                    </select>
+                                </div>
+                                <div class="col-md-6">
+                                    <label class="form-label">Статус</label>
+                                    <div class="form-check">
+                                        <input class="form-check-input" type="checkbox" id="is_active" 
+                                               name="is_active" value="true" 
+                                               {% if rule.is_active %}checked{% endif %}>
+                                        <label class="form-check-label" for="is_active">
+                                            Правило активно
+                                        </label>
+                                    </div>
+                                </div>
+                            </div>
+                            
+                            <div class="d-grid gap-2 d-md-flex justify-content-md-end">
+                                <a href="/rules" class="btn btn-secondary me-md-2">Отмена</a>
+                                <button type="submit" class="btn btn-primary">
+                                    <i class="bi bi-check-circle"></i> Сохранить изменения
+                                </button>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- Предпросмотр -->
+            <div class="col-md-4">
+                <div class="card form-card preview-card">
+                    <div class="card-header">
+                        <h5 class="mb-0"><i class="bi bi-eye"></i> Предпросмотр</h5>
+                    </div>
+                    <div class="card-body">
+                        <h6>Как будет выглядеть правило:</h6>
+                        <div class="card mb-3">
+                            <div class="card-body">
+                                <h5 id="preview-name">{{ rule.name }}</h5>
+                                <p class="small text-muted" id="preview-desc">{{ rule.description }}</p>
+                                <div class="mb-2">
+                                    <span class="badge bg-info" id="preview-param">
+                                        {{ rule.parameter_type|title }}
+                                    </span>
+                                    <span class="badge bg-secondary" id="preview-room">
+                                        {{ rule.room_type }}
+                                    </span>
+                                    <span class="badge" id="preview-severity">
+                                        {{ rule.severity }}
+                                    </span>
+                                </div>
+                                <div class="small">
+                                    <strong>Диапазон:</strong>
+                                    <span id="preview-range">{{ rule.min_value }} - {{ rule.max_value }}</span>
+                                </div>
+                            </div>
+                        </div>
+                        <p class="small text-muted mb-0">
+                            Правило будет применено автоматически ко всем соответствующим измерениям.
+                        </p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/js/bootstrap.bundle.min.js"></script>
+    <script>
+        // Динамическое обновление предпросмотра
+        document.addEventListener('DOMContentLoaded', function() {
+            const form = document.querySelector('form');
+            const previewName = document.getElementById('preview-name');
+            const previewDesc = document.getElementById('preview-desc');
+            const previewParam = document.getElementById('preview-param');
+            const previewRoom = document.getElementById('preview-room');
+            const previewSeverity = document.getElementById('preview-severity');
+            const previewRange = document.getElementById('preview-range');
+            
+            // Функция обновления предпросмотра
+            function updatePreview() {
+                if (form.name.value) previewName.textContent = form.name.value;
+                if (form.description.value) previewDesc.textContent = form.description.value;
+                if (form.parameter_type.value) {
+                    previewParam.textContent = form.parameter_type.options[form.parameter_type.selectedIndex].text;
+                }
+                if (form.room_type.value) {
+                    previewRoom.textContent = form.room_type.options[form.room_type.selectedIndex].text;
+                }
+                if (form.severity.value) {
+                    const severityText = form.severity.options[form.severity.selectedIndex].text;
+                    previewSeverity.textContent = severityText;
+                    
+                    // Обновляем цвет баджа
+                    previewSeverity.className = 'badge';
+                    if (form.severity.value === 'critical') {
+                        previewSeverity.classList.add('bg-danger');
+                    } else if (form.severity.value === 'error') {
+                        previewSeverity.classList.add('bg-warning');
+                    } else {
+                        previewSeverity.classList.add('bg-info');
+                    }
+                }
+                if (form.min_value.value && form.max_value.value) {
+                    previewRange.textContent = `${form.min_value.value} - ${form.max_value.value}`;
+                }
+            }
+            
+            // Обновляем при изменениях
+            ['name', 'description', 'parameter_type', 'room_type', 'severity', 'min_value', 'max_value']
+                .forEach(field => {
+                    form[field].addEventListener('input', updatePreview);
+                    form[field].addEventListener('change', updatePreview);
+                });
+            
+            // Инициализация
+            updatePreview();
+            
+            // Валидация min/max
+            form.addEventListener('submit', function(e) {
+                const min = parseFloat(form.min_value.value);
+                const max = parseFloat(form.max_value.value);
+                
+                if (min >= max) {
+                    alert('Минимальное значение должно быть меньше максимального!');
+                    e.preventDefault();
+                }
+            });
+        });
+    </script>
+</body>
+</html>

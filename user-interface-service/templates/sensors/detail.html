@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{{ title }}</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.10.0/font/bootstrap-icons.css">
+    <style>
+        body { padding: 20px; background-color: #f8f9fa; }
+        .sensor-header { 
+            background: linear-gradient(135deg, #6f42c1 0%, #4a1d96 100%); 
+            color: white; 
+            padding: 25px; 
+            border-radius: 10px; 
+            margin-bottom: 25px; 
+        }
+        .info-card { 
+            border-radius: 10px; 
+            margin-bottom: 20px; 
+            border-left: 5px solid #6f42c1; 
+        }
+        .measurements-card { border-left: 5px solid #28a745; }
+        .sensor-icon-lg { 
+            font-size: 4em; 
+            margin-bottom: 20px; 
+        }
+        .parameter-temp { color: #ff6b6b; }
+        .parameter-humidity { color: #4d96ff; }
+        .parameter-light { color: #ffd93d; }
+        .parameter-voltage { color: #a56eff; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <!-- Шапка -->
+        <div class="sensor-header">
+            <div class="d-flex justify-content-between align-items-center">
+                <div>
+                    <h1>
+                        <i class="bi bi-cpu"></i> 
+                        Датчик #{{ sensor.id }}
+                    </h1>
+                    <p class="lead mb-0">{{ sensor.parameter|title }} • {{ sensor.location }}</p>
+                </div>
+                <div>
+                    <a href="/sensors" class="btn btn-light"><i class="bi bi-arrow-left"></i> К списку</a>
+                </div>
+            </div>
+        </div>
+
+        <div class="row">
+            <!-- Основная информация -->
+            <div class="col-md-6">
+                <div class="card info-card">
+                    <div class="card-body">
+                        <h4 class="card-title mb-4">
+                            <i class="bi bi-info-circle"></i> Информация о датчике
+                        </h4>
+                        
+                        <div class="text-center mb-4">
+                            <div class="sensor-icon-lg 
+                                {% if 'температура' in sensor.parameter %}parameter-temp
+                                {% elif 'влажность' in sensor.parameter %}parameter-humidity
+                                {% elif 'освещенность' in sensor.parameter %}parameter-light
+                                {% elif 'напряжение' in sensor.parameter or 'ток' in sensor.parameter %}parameter-voltage
+                                {% else %}text-primary{% endif %}">
+                                {% if 'температура' in sensor.parameter %}
+                                    <i class="bi bi-thermometer-half"></i>
+                                {% elif 'влажность' in sensor.parameter %}
+                                    <i class="bi bi-droplet-half"></i>
+                                {% elif 'освещенность' in sensor.parameter %}
+                                    <i class="bi bi-brightness-high"></i>
+                                {% elif 'напряжение' in sensor.parameter %}
+                                    <i class="bi bi-lightning-charge"></i>
+                                {% elif 'ток' in sensor.parameter %}
+                                    <i class="bi bi-lightning"></i>
+                                {% else %}
+                                    <i class="bi bi-cpu"></i>
+                                {% endif %}
+                            </div>
+                            <h3>{{ sensor.parameter|title }}</h3>
+                        </div>
+                        
+                        <div class="row mb-3">
+                            <div class="col-md-6">
+                                <h6>Местоположение:</h6>
+                                <div class="value-badge badge bg-info">
+                                    <i class="bi bi-geo-alt"></i> {{ sensor.location }}
+                                </div>
+                            </div>
+                            <div class="col-md-6">
+                                <h6>Тип помещения:</h6>
+                                <div class="value-badge badge bg-secondary">
+                                    <i class="bi bi-door-closed"></i> {{ sensor.room_type }}
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <div class="mb-3">
+                            <h6>Описание:</h6>
+                            <div class="card bg-light">
+                                <div class="card-body">
+                                    {{ sensor.description or 'Нет описания' }}
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <div class="mb-3">
+                            <h6>Статус:</h6>
+                            <div class="value-badge badge {% if sensor.is_active %}bg-success{% else %}bg-secondary{% endif %}">
+                                {% if sensor.is_active %}
+                                    <i class="bi bi-toggle-on"></i> Активен
+                                {% else %}
+                                    <i class="bi bi-toggle-off"></i> Неактивен
+                                {% endif %}
+                            </div>
+                        </div>
+                        
+                        <div class="mt-4">
+                            <small class="text-muted">
+                                <i class="bi bi-card-checklist"></i> ID датчика: {{ sensor.id }}
+                                <br>
+                                <i class="bi bi-database"></i> Источник: Sensor Management Service
+                            </small>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <!-- Навигация -->
+        <div class="mt-4">
+            <a href="/sensors" class="btn btn-outline-secondary">
+                <i class="bi bi-arrow-left"></i> Вернуться к списку датчиков
+            </a>
+            <a href="/" class="btn btn-outline-primary">
+                <i class="bi bi-house"></i> На главную
+            </a>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/js/bootstrap.bundle.min.js"></script>
+</body>
+</html>

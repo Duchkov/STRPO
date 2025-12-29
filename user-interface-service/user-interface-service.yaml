@@ -1,0 +1,608 @@
+openapi: 3.0.0
+info:
+  title: User Interface Service API
+  description: Пользовательский интерфейс для просмотра данных датчиков
+  version: 1.0.0
+  contact:
+    name: User Interface Service Team
+servers:
+  - url: http://localhost:8002
+    description: Локальный сервер
+  - url: http://user-interface-service:8002
+    description: Docker контейнер
+
+tags:
+  - name: web
+    description: Веб-страницы интерфейса
+  - name: sensors
+    description: Страницы датчиков
+  - name: rules
+    description: Страницы правил валидации
+  - name: measurements
+    description: Страницы измерений
+  - name: system
+    description: Системные страницы
+
+paths:
+  /:
+    get:
+      tags: [web]
+      summary: Главная страница с последними измерениями
+      responses:
+        '200':
+          description: Успешный ответ (HTML)
+          content:
+            text/html:
+              schema:
+                type: string
+        '500':
+          description: Внутренняя ошибка сервера
+
+  /dashboard:
+    get:
+      tags: [web]
+      summary: Расширенная панель мониторинга
+      responses:
+        '200':
+          description: Успешный ответ (HTML)
+          content:
+            text/html:
+              schema:
+                type: string
+        '500':
+          description: Внутренняя ошибка сервера
+
+  /measurements:
+    get:
+      tags: [measurements]
+      summary: Страница всех измерений с фильтрацией
+      parameters:
+        - name: location
+          in: query
+          required: false
+          schema:
+            type: string
+          description: Фильтр по локации
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+            default: 20
+            minimum: 1
+          description: Лимит записей
+      responses:
+        '200':
+          description: Успешный ответ (HTML)
+          content:
+            text/html:
+              schema:
+                type: string
+        '500':
+          description: Внутренняя ошибка сервера
+
+  /health:
+    get:
+      tags: [system]
+      summary: Страница состояния системы
+      responses:
+        '200':
+          description: Успешный ответ (HTML)
+          content:
+            text/html:
+              schema:
+                type: string
+        '500':
+          description: Внутренняя ошибка сервера
+
+  /rules:
+    get:
+      tags: [rules]
+      summary: Страница списка правил валидации
+      parameters:
+        - name: active_only
+          in: query
+          required: false
+          schema:
+            type: boolean
+            default: true
+          description: Только активные правила
+      responses:
+        '200':
+          description: Успешный ответ (HTML)
+          content:
+            text/html:
+              schema:
+                type: string
+        '500':
+          description: Внутренняя ошибка сервера
+
+  /rules/create:
+    get:
+      tags: [rules]
+      summary: Страница создания нового правила
+      responses:
+        '200':
+          description: Успешный ответ (HTML)
+          content:
+            text/html:
+              schema:
+                type: string
+        '500':
+          description: Внутренняя ошибка сервера
+
+    post:
+      tags: [rules]
+      summary: Обработка создания нового правила
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              required:
+                - name
+                - description
+                - parameter_type
+                - room_type
+                - min_value
+                - max_value
+              properties:
+                name:
+                  type: string
+                  description: Название правила
+                description:
+                  type: string
+                  description: Описание правила
+                parameter_type:
+                  type: string
+                  description: Тип параметра
+                room_type:
+                  type: string
+                  description: Тип помещения
+                min_value:
+                  type: number
+                  format: float
+                  description: Минимальное значение
+                max_value:
+                  type: number
+                  format: float
+                  description: Максимальное значение
+                severity:
+                  type: string
+                  default: warning
+                  description: Уровень серьезности
+                is_active:
+                  type: boolean
+                  default: true
+                  description: Активно ли правило
+      responses:
+        '303':
+          description: Перенаправление после успешного создания
+        '200':
+          description: Ошибка создания (HTML форма с ошибкой)
+          content:
+            text/html:
+              schema:
+                type: string
+        '500':
+          description: Внутренняя ошибка сервера
+
+  /rules/{rule_id}:
+    get:
+      tags: [rules]
+      summary: Страница просмотра деталей правила
+      parameters:
+        - name: rule_id
+          in: path
+          required: true
+          schema:
+            type: integer
+          description: ID правила
+      responses:
+        '200':
+          description: Успешный ответ (HTML)
+          content:
+            text/html:
+              schema:
+                type: string
+        '404':
+          description: Правило не найдено
+        '500':
+          description: Внутренняя ошибка сервера
+
+  /rules/{rule_id}/edit:
+    get:
+      tags: [rules]
+      summary: Страница редактирования правила
+      parameters:
+        - name: rule_id
+          in: path
+          required: true
+          schema:
+            type: integer
+          description: ID правила
+      responses:
+        '200':
+          description: Успешный ответ (HTML)
+          content:
+            text/html:
+              schema:
+                type: string
+        '404':
+          description: Правило не найдено
+        '500':
+          description: Внутренняя ошибка сервера
+
+    post:
+      tags: [rules]
+      summary: Обработка редактирования правила
+      parameters:
+        - name: rule_id
+          in: path
+          required: true
+          schema:
+            type: integer
+          description: ID правила
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              required:
+                - name
+                - description
+                - parameter_type
+                - room_type
+                - min_value
+                - max_value
+              properties:
+                name:
+                  type: string
+                  description: Название правила
+                description:
+                  type: string
+                  description: Описание правила
+                parameter_type:
+                  type: string
+                  description: Тип параметра
+                room_type:
+                  type: string
+                  description: Тип помещения
+                min_value:
+                  type: number
+                  format: float
+                  description: Минимальное значение
+                max_value:
+                  type: number
+                  format: float
+                  description: Максимальное значение
+                severity:
+                  type: string
+                  default: warning
+                  description: Уровень серьезности
+                is_active:
+                  type: boolean
+                  default: true
+                  description: Активно ли правило
+      responses:
+        '303':
+          description: Перенаправление после успешного обновления
+        '200':
+          description: Ошибка обновления (HTML форма с ошибкой)
+          content:
+            text/html:
+              schema:
+                type: string
+        '404':
+          description: Правило не найдено
+        '500':
+          description: Внутренняя ошибка сервера
+
+  /rules/{rule_id}/delete:
+    post:
+      tags: [rules]
+      summary: Обработка удаления правила
+      parameters:
+        - name: rule_id
+          in: path
+          required: true
+          schema:
+            type: integer
+          description: ID правила
+      responses:
+        '303':
+          description: Перенаправление после успешного удаления
+        '200':
+          description: Ошибка удаления (HTML с ошибкой)
+          content:
+            text/html:
+              schema:
+                type: string
+        '404':
+          description: Правило не найдено
+        '500':
+          description: Внутренняя ошибка сервера
+
+  /sensors:
+    get:
+      tags: [sensors]
+      summary: Страница списка датчиков
+      parameters:
+        - name: active_only
+          in: query
+          required: false
+          schema:
+            type: boolean
+            default: true
+          description: Только активные датчики
+      responses:
+        '200':
+          description: Успешный ответ (HTML)
+          content:
+            text/html:
+              schema:
+                type: string
+        '500':
+          description: Внутренняя ошибка сервера
+
+  /sensors/{sensor_id}:
+    get:
+      tags: [sensors]
+      summary: Страница деталей датчика
+      parameters:
+        - name: sensor_id
+          in: path
+          required: true
+          schema:
+            type: integer
+          description: ID датчика
+      responses:
+        '200':
+          description: Успешный ответ (HTML)
+          content:
+            text/html:
+              schema:
+                type: string
+        '404':
+          description: Датчик не найден
+        '500':
+          description: Внутренняя ошибка сервера
+
+components:
+  schemas:
+    WebPageResponse:
+      type: object
+      properties:
+        html:
+          type: string
+          description: HTML содержимое страницы
+
+    ErrorPage:
+      type: object
+      properties:
+        title:
+          type: string
+          description: Заголовок ошибки
+        error:
+          type: string
+          description: Сообщение об ошибке
+
+    DashboardData:
+      type: object
+      properties:
+        title:
+          type: string
+          description: Заголовок страницы
+        measurements:
+          type: array
+          items:
+            type: object
+            properties:
+              location:
+                type: string
+              room_type:
+                type: string
+              parameter_name:
+                type: string
+              value:
+                type: number
+              unit:
+                type: string
+              validation_passed:
+                type: boolean
+        stats:
+          type: object
+          properties:
+            total_measurements:
+              type: integer
+            validation_stats:
+              type: object
+              properties:
+                valid:
+                  type: integer
+                invalid:
+                  type: integer
+                valid_percent:
+                  type: number
+            active_rules:
+              type: integer
+        valid_count:
+          type: integer
+          description: Количество валидных измерений
+        invalid_count:
+          type: integer
+          description: Количество невалидных измерений
+        params_by_type:
+          type: object
+          additionalProperties:
+            type: array
+            items:
+              type: object
+        timestamp:
+          type: string
+          format: date-time
+
+    HealthStatus:
+      type: object
+      properties:
+        title:
+          type: string
+        services_status:
+          type: object
+          additionalProperties:
+            type: object
+            properties:
+              name:
+                type: string
+              status:
+                type: string
+                enum: [healthy, checking, unhealthy, degraded]
+              port:
+                type: integer
+              url:
+                type: string
+        stats:
+          type: object
+        system_status:
+          type: string
+          enum: [healthy, degraded, unhealthy]
+        status_color:
+          type: string
+        status_icon:
+          type: string
+        healthy_count:
+          type: integer
+        total_count:
+          type: integer
+        timestamp:
+          type: string
+          format: date-time
+
+    RulesPage:
+      type: object
+      properties:
+        title:
+          type: string
+        rules:
+          type: array
+          items:
+            type: object
+            properties:
+              id:
+                type: integer
+              name:
+                type: string
+              description:
+                type: string
+              parameter_type:
+                type: string
+              room_type:
+                type: string
+              min_value:
+                type: number
+              max_value:
+                type: number
+              is_active:
+                type: boolean
+              severity:
+                type: string
+              created_at:
+                type: string
+                format: date-time
+        rules_by_param:
+          type: object
+          additionalProperties:
+            type: array
+            items:
+              type: object
+        active_only:
+          type: boolean
+        rules_count:
+          type: integer
+        timestamp:
+          type: string
+          format: date-time
+
+    RuleFormData:
+      type: object
+      properties:
+        title:
+          type: string
+        parameter_types:
+          type: array
+          items:
+            type: string
+        room_types:
+          type: array
+          items:
+            type: string
+        severities:
+          type: array
+          items:
+            type: array
+            items:
+              type: string
+        error:
+          type: string
+        form_data:
+          type: object
+        timestamp:
+          type: string
+          format: date-time
+
+    SensorsPage:
+      type: object
+      properties:
+        title:
+          type: string
+        sensors:
+          type: array
+          items:
+            type: object
+            properties:
+              id:
+                type: integer
+              location:
+                type: string
+              room_type:
+                type: string
+              parameter:
+                type: string
+              description:
+                type: string
+              is_active:
+                type: boolean
+        sensors_by_location:
+          type: object
+          additionalProperties:
+            type: array
+            items:
+              type: object
+        active_only:
+          type: boolean
+        sensors_count:
+          type: integer
+        timestamp:
+          type: string
+          format: date-time
+
+    MeasurementsPage:
+      type: object
+      properties:
+        title:
+          type: string
+        measurements:
+          type: array
+          items:
+            type: object
+        total_count:
+          type: integer
+        current_location:
+          type: string
+        limit:
+          type: integer
+        timestamp:
+          type: string
+          format: date-time
