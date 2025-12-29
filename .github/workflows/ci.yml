@@ -18,10 +18,12 @@ jobs:
       run: |
         cd sensor-management-service
         pip install --no-cache-dir -r requirements.txt
+        pip install pytest pytest-asyncio 
         python -m pytest tests/test_api.py -v
     
     - name: Test Data Validation Service  
       run: |
         cd data-validation-service
         pip install --no-cache-dir -r requirements.txt
+        pip install pytest pytest-asyncio 
         python -m pytest tests/test_api.py -v
